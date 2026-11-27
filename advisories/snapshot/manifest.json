@@ -1,0 +1,10 @@
+{
+  "source": "https://github.com/github/advisory-database",
+  "commit": "fb93ce73c92f553d66455bf917999fc8a9a64863",
+  "fetched": "2026-11-26T14:22:03.295Z",
+  "count": 156,
+  "missing": [
+    "GHSA-xv2f-5jw4-v95m"
+  ],
+  "sha256": "afc320547d6e5071120118c43028dab6c0c43324aa814caa0453d5baec3ccb46"
+}

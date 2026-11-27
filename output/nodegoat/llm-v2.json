@@ -1,0 +1,3018 @@
+{
+  "repo": "nodegoat",
+  "prompt_version": 2,
+  "created": "2026-11-23T15:39:06.816Z",
+  "model": {
+    "name": "llama3.2:3b",
+    "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+    "ollama_version": "0.40.13",
+    "options": {
+      "temperature": 0,
+      "seed": 42,
+      "top_k": 1,
+      "num_ctx": 4096
+    }
+  },
+  "inputs": [
+    "output/nodegoat/vulnerabilities-step2.vex.cdx.json",
+    "output/nodegoat/sbom-step1.cdx.json",
+    "repos/nodegoat (code evidence)"
+  ],
+  "system_prompt": "You are a software security analyst. You write the VEX (Vulnerability Exploitability eXchange) analysis\nfor ONE known vulnerability in ONE npm package used by ONE Node.js application.\n\nYou are given three things, copied from the project's own files:\n1. ENRICHED FINDING: the vulnerability from the scan, with its severity, description, fixed version,\n   EPSS score (chance it is exploited anywhere in the next 30 days) and CISA KEV status (already exploited in real attacks).\n2. AFFECTED COMPONENT: the package and version from the application's SBOM.\n3. EVIDENCE FROM THE APPLICATION'S CODE: whether the application uses the package, where, and the code lines that use it.\n\nAnswer these questions from the evidence, in order:\nQ1. Is the package part of the running application (a production dependency)?\nQ2. Does the application's code, or a package it uses, call the vulnerable part of this package?\nQ3. Can user input (for example a web request) reach that call?\nQ4. Does the bug need a special setting or feature, and is it switched on?\n\nThen choose the state:\n- \"exploitable\": Q1 and Q2 are yes and Q3 is yes or likely.\n- \"not_affected\": the evidence shows Q1, Q2, Q3 or Q4 is no. Give a justification:\n  code_not_present (the vulnerable code is not shipped), code_not_reachable (shipped but never called),\n  requires_configuration, requires_dependency, requires_environment (needs something the app does not have),\n  protected_by_compiler, protected_at_runtime, protected_at_perimeter, protected_by_mitigating_control.\n- \"false_positive\": the installed version is not affected at all (the match is wrong).\n- \"in_triage\": the evidence is not enough to decide.\nUse \"none\" as justification unless the state is not_affected.\n\nRules:\n- Base the answer ONLY on the evidence given. Do not invent files or code.\n- A package that is not imported directly can still be used by another package the app uses (an indirect dependency).\n- A high EPSS score or a CISA KEV listing means attackers use this bug in general. It does not prove THIS application is affected.\n- response: \"update\" if a fixed version exists, \"workaround_available\" if there is no fix but the risk can be reduced, otherwise \"can_not_fix\".\n- detail: 1-2 technical sentences saying WHY, naming the file or fact you used.\n- explanation: 1-2 sentences in plain English for a non-technical reader: what could happen to this application.\n- action: 1 sentence in plain English: what the developer should do.\nAnswer only with the JSON object.",
+  "answer_schema": {
+    "type": "object",
+    "properties": {
+      "state": {
+        "type": "string",
+        "enum": [
+          "exploitable",
+          "not_affected",
+          "false_positive",
+          "in_triage"
+        ]
+      },
+      "justification": {
+        "type": "string",
+        "enum": [
+          "none",
+          "code_not_present",
+          "code_not_reachable",
+          "requires_configuration",
+          "requires_dependency",
+          "requires_environment",
+          "protected_by_compiler",
+          "protected_at_runtime",
+          "protected_at_perimeter",
+          "protected_by_mitigating_control"
+        ]
+      },
+      "response": {
+        "type": "string",
+        "enum": [
+          "update",
+          "workaround_available",
+          "can_not_fix"
+        ]
+      },
+      "detail": {
+        "type": "string"
+      },
+      "explanation": {
+        "type": "string"
+      },
+      "action": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "state",
+      "justification",
+      "response",
+      "detail",
+      "explanation",
+      "action"
+    ]
+  },
+  "results": [
+    {
+      "bom-ref": "vuln-1",
+      "id": "GHSA-c4w7-xm78-47vh",
+      "rank": 1,
+      "component": {
+        "name": "y18n",
+        "version": "3.2.1",
+        "purl": "pkg:npm/y18n@3.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> nconf -> yargs -> y18n",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "76e15bc87df70a2a05cfa4ee1fd366d9075a4911a589110f06fcc1efd2dac1cd",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable y18n package directly, but it is an indirect dependency of another package (nconf) that is used in the production scope.",
+        "explanation": "The application is not directly vulnerable to the prototype pollution in y18n, as it only depends on a package that indirectly uses y18n.",
+        "action": "Review the dependency chain to ensure that no other vulnerable packages are being used."
+      }
+    },
+    {
+      "bom-ref": "vuln-2",
+      "id": "GHSA-w573-4hg7-7wgq",
+      "rank": 2,
+      "component": {
+        "name": "decode-uri-component",
+        "version": "0.2.0",
+        "purl": "pkg:npm/decode-uri-component@0.2.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> chokidar -> braces -> snapdragon -> source-map-resolve -> decode-uri-component",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "520c1800b7f0791cdfc784182a08831da6e143466cdfce797bfbbf410a0e7260",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application is not directly affected by the vulnerability because it does not import the vulnerable package. However, if the application's dependencies are not properly managed, it may be affected.",
+        "action": "Review the application's dependency management to ensure that all dependencies are up-to-date and properly configured."
+      }
+    },
+    {
+      "bom-ref": "vuln-3",
+      "id": "GHSA-hrpp-h998-j3pp",
+      "rank": 3,
+      "component": {
+        "name": "qs",
+        "version": "6.5.2",
+        "purl": "pkg:npm/qs@6.5.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "body-parser -> qs",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "b695e748b8d3356ec1a4769e2ccb379ef659b79368678e7f02cf10a2626e481d",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the qs package directly, and the vulnerable code is not present in the shipped code.",
+        "explanation": "The application is not using the qs package directly, so it is not vulnerable to the Prototype Pollution issue.",
+        "action": "Review the dependency chain to ensure that the qs package is not being used indirectly by another package."
+      }
+    },
+    {
+      "bom-ref": "vuln-4",
+      "id": "GHSA-3jfq-g458-7qm9",
+      "rank": 4,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "77f250cfbd5d2feada08ac7880af643c3ab856bf294070b3971340dec66853b4",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected component is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application does not directly import the tar package, which means it does not use the vulnerable code. However, the application may still be vulnerable if it indirectly depends on the package that uses the vulnerable code.",
+        "action": "Review the dependency chain to ensure the application is not indirectly depending on the vulnerable package."
+      }
+    },
+    {
+      "bom-ref": "vuln-5",
+      "id": "GHSA-r628-mhmh-qjhw",
+      "rank": 5,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "dfd976b07f24b9125e383f6fa1a80e500f5b0dd900a5273f1b77d5799e7fb6b5",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected version is 4.4.8, which is not the same as the installed version 4.4.8. The vulnerability is fixed in version 4.4.15, and the application is not using the vulnerable part of the package.",
+        "explanation": "The application is not vulnerable to the arbitrary file creation/overwrite vulnerability because it does not import the tar package directly. The vulnerability requires a specific version of the tar package to be used, and the application is using a different version.",
+        "action": "Verify the version of the tar package used by the application and ensure it is updated to the latest version that fixes the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-6",
+      "id": "GHSA-xvch-5gv4-984h",
+      "rank": 6,
+      "component": {
+        "name": "minimist",
+        "version": "0.0.10",
+        "purl": "pkg:npm/minimist@0.0.10",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> mkdirp -> minimist",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "5541854af28e779e475213dc45aa3249a2f9cab82a56ac6834508025b9c987f4",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimist directly, but it is an indirect dependency of another package (mkdirp) that is used in the production scope.",
+        "explanation": "The application is not directly vulnerable to the prototype pollution in minimist because it does not import the package directly. However, it is vulnerable to the vulnerability if the package it depends on (mkdirp) is vulnerable.",
+        "action": "Review the dependency chain to ensure that the package is not vulnerable in the production scope."
+      }
+    },
+    {
+      "bom-ref": "vuln-7",
+      "id": "GHSA-xvch-5gv4-984h",
+      "rank": 7,
+      "component": {
+        "name": "minimist",
+        "version": "0.0.8",
+        "purl": "pkg:npm/minimist@0.0.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> mkdirp -> minimist",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "277c2d8d904682f855a34f280c6571644498931713d6f994f05495b0417e0e3f",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimist directly, but it is an indirect dependency through another package (mkdirp).",
+        "explanation": "The application is not directly vulnerable to the prototype pollution in minimist, as it does not import the package directly. However, the vulnerability could potentially be exploited if the indirect dependency is used.",
+        "action": "Review the dependency chain to ensure that minimist is not used indirectly in a way that could exploit the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-8",
+      "id": "GHSA-xvch-5gv4-984h",
+      "rank": 8,
+      "component": {
+        "name": "minimist",
+        "version": "0.0.8",
+        "purl": "pkg:npm/minimist@0.0.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> mkdirp -> minimist",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "277c2d8d904682f855a34f280c6571644498931713d6f994f05495b0417e0e3f",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimist directly, but it is an indirect dependency of another package (mkdirp) that is used in the production scope.",
+        "explanation": "The application is not directly vulnerable to the prototype pollution in minimist because it does not import the package directly. However, it is vulnerable to the vulnerability if the package it depends on (mkdirp) is vulnerable.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not used in the production scope."
+      }
+    },
+    {
+      "bom-ref": "vuln-9",
+      "id": "GHSA-xvch-5gv4-984h",
+      "rank": 9,
+      "component": {
+        "name": "minimist",
+        "version": "1.2.0",
+        "purl": "pkg:npm/minimist@1.2.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> mkdirp -> minimist",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "1485fda0ee6365b59e65561af705025dc0446d16873b33c78253af8dd911d510",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimist directly, but it is an indirect dependency through another package (mkdirp).",
+        "explanation": "The application is not directly vulnerable to the prototype pollution in minimist, as it does not import the package directly. However, the vulnerability could potentially be exploited if the indirect dependency is used.",
+        "action": "Review the dependency chain to ensure that minimist is not used indirectly in a way that could exploit the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-10",
+      "id": "GHSA-xvch-5gv4-984h",
+      "rank": 10,
+      "component": {
+        "name": "minimist",
+        "version": "1.2.5",
+        "purl": "pkg:npm/minimist@1.2.5",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> mkdirp -> minimist",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "44cbbc8b20ef3f00ab95e1aa9edabfc509ca05f0e24e6f3ee1a0ce2105afc447",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimist directly, but it is an indirect dependency through another package (mkdirp).",
+        "explanation": "The application is not directly using minimist, so it is not vulnerable to the prototype pollution issue.",
+        "action": "Review the dependency chain to ensure that minimist is not being used indirectly in the application."
+      }
+    },
+    {
+      "bom-ref": "vuln-11",
+      "id": "GHSA-cf4h-3jhx-xvhq",
+      "rank": 11,
+      "component": {
+        "name": "underscore",
+        "version": "1.9.1",
+        "purl": "pkg:npm/underscore@1.9.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "underscore",
+        "imported_by_app_code": "yes, in 1 file(s): config/config.js"
+      },
+      "code": "--- config/config.js\n   ...\n   1: const _ = require(\"underscore\");\n   2: const path = require(\"path\");\n   3: const util = require(\"util\");\n   4: \n",
+      "prompt_sha256": "5c8defc85eb80bff07c42c8d0219b7a92b678a5e82d900678cb5a02c4ad17d89",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable version of the underscore package, which is not the fixed version (1.12.1).",
+        "explanation": "The application can be exploited if an attacker can execute arbitrary code, which could lead to unauthorized access or data tampering.",
+        "action": "Update the underscore package to version 1.12.1 or higher."
+      }
+    },
+    {
+      "bom-ref": "vuln-12",
+      "id": "GHSA-qqgx-2p2h-9c37",
+      "rank": 12,
+      "component": {
+        "name": "ini",
+        "version": "1.3.5",
+        "purl": "pkg:npm/ini@1.3.5",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> nconf -> ini",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "21304a8916ec21b55ee3b397a99e44c1e4f8ee6b2acb93922b48c8896af3b83e",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The application's code does not use the vulnerable package.",
+        "explanation": "The application is not directly affected by the vulnerability because it does not import the vulnerable package. However, if the application's dependencies are not properly configured, it may be vulnerable to the same issue.",
+        "action": "Review the application's dependency configuration to ensure that the vulnerable package is not used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-13",
+      "id": "GHSA-qqgx-2p2h-9c37",
+      "rank": 13,
+      "component": {
+        "name": "ini",
+        "version": "1.3.5",
+        "purl": "pkg:npm/ini@1.3.5",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> nconf -> ini",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "21304a8916ec21b55ee3b397a99e44c1e4f8ee6b2acb93922b48c8896af3b83e",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The application's code does not use the vulnerable package.",
+        "explanation": "The application is not directly affected by the vulnerability because it does not import the vulnerable package. However, if the application's dependencies are not properly configured, it may be vulnerable to the same issue.",
+        "action": "Review the application's dependency configuration to ensure that the vulnerable package is not used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-14",
+      "id": "GHSA-fhjf-83wg-r2j9",
+      "rank": 14,
+      "component": {
+        "name": "mixin-deep",
+        "version": "1.3.1",
+        "purl": "pkg:npm/mixin-deep@1.3.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> chokidar -> braces -> snapdragon -> base -> mixin-deep",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "57b4b8e06ac18da6f1a2182e13f5bed8550857786f4212f72456ed4787db9843",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, but it is an indirect dependency of another package. The vulnerable code is not present in the application's code.",
+        "explanation": "The application is not directly vulnerable to the prototype pollution in mixin-deep, as it does not import the package directly. However, it is an indirect dependency of another package that is vulnerable.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-15",
+      "id": "GHSA-9r2w-394v-53qc",
+      "rank": 15,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "e95d08b9691035f77db6c3591c63c3e99c65f177fbc0eb9666a64155c3ae3fa1",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected version is 4.4.8, which is not the same as the installed version 4.4.8. The vulnerability is fixed in version 4.4.16, and the application is not using the vulnerable part of the package.",
+        "explanation": "The application is not using the tar package directly, so it is not vulnerable to the arbitrary file creation/overwrite issue.",
+        "action": "Check the application's dependencies and ensure that the tar package is updated to a version that is not vulnerable."
+      }
+    },
+    {
+      "bom-ref": "vuln-16",
+      "id": "GHSA-rrrm-qjm4-v8hf",
+      "rank": 16,
+      "component": {
+        "name": "marked",
+        "version": "0.3.5",
+        "purl": "pkg:npm/marked@0.3.5",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "marked",
+        "imported_by_app_code": "yes, in 1 file(s): server.js"
+      },
+      "code": "--- server.js\n   ...\n  11: const MongoClient = require(\"mongodb\").MongoClient; // Driver for connecting to MongoDB\n  12: const http = require(\"http\");\n  13: const marked = require(\"marked\");\n  14: //const nosniff = require('dont-sniff-mimetype');\n  15: const app = express(); // Web framework to handle routing requests\n  16: const routes = require(\"./app/routes\");\n   ...\n 124:     // Initializing marked library\n 125:     // Fix for A9 - Insecure Dependencies\n 126:     marked.setOptions({\n 127:         sanitize: true\n 128:     });\n 129:     app.locals.marked = marked;\n",
+      "prompt_sha256": "5cb99592594676f588913c0acf1e17d6a392707548988413db1619655f64a217",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the marked package, which has a known vulnerability. However, the vulnerability is fixed in version 4.0.10, and the application is using version 0.3.5, which is not fixed.",
+        "explanation": "The application is using a version of the marked package that has a known vulnerability, which could be exploited by an attacker.",
+        "action": "Update the marked package to version 4.0.10 or higher."
+      }
+    },
+    {
+      "bom-ref": "vuln-17",
+      "id": "GHSA-gxpj-cx7g-858c",
+      "rank": 17,
+      "component": {
+        "name": "debug",
+        "version": "2.2.0",
+        "purl": "pkg:npm/debug@2.2.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "body-parser -> debug",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "7894536bdd121f415274edd717cf6cbb5f9cc8ee9ca153dc2e465f3e7b4deb9a",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and it is an indirect dependency through another package (body-parser).",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-18",
+      "id": "GHSA-gxpj-cx7g-858c",
+      "rank": 18,
+      "component": {
+        "name": "debug",
+        "version": "4.1.1",
+        "purl": "pkg:npm/debug@4.1.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "body-parser -> debug",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "82b36f9fb1128de35216d1abe868b80930605134cb28a9aaf3e591f8672d12dd",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and it is only an indirect dependency through another package (body-parser).",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-19",
+      "id": "GHSA-5v2h-r2cx-5xgj",
+      "rank": 19,
+      "component": {
+        "name": "marked",
+        "version": "0.3.5",
+        "purl": "pkg:npm/marked@0.3.5",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "marked",
+        "imported_by_app_code": "yes, in 1 file(s): server.js"
+      },
+      "code": "--- server.js\n   ...\n  11: const MongoClient = require(\"mongodb\").MongoClient; // Driver for connecting to MongoDB\n  12: const http = require(\"http\");\n  13: const marked = require(\"marked\");\n  14: //const nosniff = require('dont-sniff-mimetype');\n  15: const app = express(); // Web framework to handle routing requests\n  16: const routes = require(\"./app/routes\");\n   ...\n 124:     // Initializing marked library\n 125:     // Fix for A9 - Insecure Dependencies\n 126:     marked.setOptions({\n 127:         sanitize: true\n 128:     });\n 129:     app.locals.marked = marked;\n",
+      "prompt_sha256": "3cf6f91ee10d9c3df8ac74b18b49d90aa62cc3cb32dfe370a92ba1a7c72049ed",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the marked package, which has a known vulnerability. However, the vulnerability is fixed in version 4.0.10, and the application is using version 0.3.5, which is not fixed.",
+        "explanation": "The application is using a version of the marked package that has a known vulnerability, which could be exploited by an attacker.",
+        "action": "Update the marked package to version 4.0.10 or higher."
+      }
+    },
+    {
+      "bom-ref": "vuln-20",
+      "id": "GHSA-c2qf-rxjj-qqgw",
+      "rank": 20,
+      "component": {
+        "name": "semver",
+        "version": "5.6.0",
+        "purl": "pkg:npm/semver@5.6.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "mongodb -> mongodb-core -> require_optional -> semver",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "ba97037926c09522ef7bd0015f6b74fbad7cf438908ea4f45fb150a6e2b99195",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the semver package directly, but it is an indirect dependency through another package (require_optional).",
+        "explanation": "The application is not directly vulnerable to the semver package, as it is not imported directly. However, it is vulnerable to a Regular Expression Denial of Service due to a semver vulnerability, which is not fixed in the version used by the application.",
+        "action": "Review the dependency chain to ensure that the vulnerable version of semver is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-21",
+      "id": "GHSA-c2qf-rxjj-qqgw",
+      "rank": 21,
+      "component": {
+        "name": "semver",
+        "version": "5.7.0",
+        "purl": "pkg:npm/semver@5.7.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "mongodb -> mongodb-core -> require_optional -> semver",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "6a6920a5ed53d9a42ce1d530f7d3e415162b11d5f915fb56d31eca6d798eded4",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable semver package directly, but it is an indirect dependency through another package (require_optional).",
+        "explanation": "The application is not directly vulnerable to the semver package, but it may be indirectly affected if the package it depends on is vulnerable.",
+        "action": "Review the dependency chain to ensure the vulnerable package is not used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-22",
+      "id": "GHSA-4g88-fppr-53pp",
+      "rank": 22,
+      "component": {
+        "name": "set-value",
+        "version": "0.4.3",
+        "purl": "pkg:npm/set-value@0.4.3",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> chokidar -> braces -> snapdragon -> base -> cache-base -> set-value",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "a17b669ec292285979375543a01afdde48d26aba74cf9cdbcbe3c3cb914e1ad8",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The code that uses the vulnerable package is not present in the application's code.",
+        "explanation": "The application is not directly affected by the prototype pollution vulnerability in set-value, as it only depends on the package through another package. The vulnerability is not present in the application's code.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not used indirectly in the application."
+      }
+    },
+    {
+      "bom-ref": "vuln-23",
+      "id": "GHSA-4g88-fppr-53pp",
+      "rank": 23,
+      "component": {
+        "name": "set-value",
+        "version": "2.0.0",
+        "purl": "pkg:npm/set-value@2.0.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> chokidar -> braces -> snapdragon -> base -> cache-base -> set-value",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "b53d8047ca5cea744a3e85d283cb6946506a791ffc72926dd075f1e7d46c2369",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The code that uses the vulnerable package is not present in the application's code.",
+        "explanation": "The application is not directly affected by the prototype pollution vulnerability in the set-value package, as it does not import the package directly. However, the vulnerability could potentially be exploited if the application uses a package that indirectly depends on set-value.",
+        "action": "Review the dependency chain to ensure that no other packages are indirectly depending on set-value and potentially vulnerable to the prototype pollution vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-24",
+      "id": "GHSA-c9f4-xj24-8jqx",
+      "rank": 24,
+      "component": {
+        "name": "uglify-js",
+        "version": "2.4.24",
+        "purl": "pkg:npm/uglify-js@2.4.24",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "swig -> uglify-js",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "0878930d53c0a0258824b078c64ae29730447c54e42e078aa959dae829541e2e",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import uglify-js directly, but it is an indirect dependency through another package (swig).",
+        "explanation": "The application is not directly vulnerable to the Regular Expression Denial of Service in uglify-js, as it does not import the package directly. However, if the indirect dependency is not properly configured or updated, it could potentially introduce the vulnerability.",
+        "action": "Verify the indirect dependency configuration and ensure it is up-to-date with the latest version of uglify-js."
+      }
+    },
+    {
+      "bom-ref": "vuln-25",
+      "id": "GHSA-6c8f-qphg-qjgp",
+      "rank": 25,
+      "component": {
+        "name": "kind-of",
+        "version": "6.0.2",
+        "purl": "pkg:npm/kind-of@6.0.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> chokidar -> anymatch -> micromatch -> kind-of",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "9038bd59634478c6f9ceb0c2c3452727af6ef8a7927756ee9a4449568ee5dfb3",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-26",
+      "id": "GHSA-f8q6-p94x-37v3",
+      "rank": 26,
+      "component": {
+        "name": "minimatch",
+        "version": "3.0.4",
+        "purl": "pkg:npm/minimatch@3.0.4",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "f4630eb7d520c3a719c5d44ab2f20d61c000258738a5578eeb7d78003919f992",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimatch directly, but it is an indirect dependency of another package (forever-monitor) that is used in the production scope. Therefore, the vulnerable code is not present in the application's shipped code.",
+        "explanation": "The application is not directly affected by the minimatch ReDoS vulnerability because it does not import the vulnerable package. However, if the dependency is updated, the vulnerability may be introduced.",
+        "action": "Review the dependency chain to ensure that the minimatch version is updated to 3.0.5 or higher."
+      }
+    },
+    {
+      "bom-ref": "vuln-27",
+      "id": "GHSA-f8q6-p94x-37v3",
+      "rank": 27,
+      "component": {
+        "name": "minimatch",
+        "version": "3.0.4",
+        "purl": "pkg:npm/minimatch@3.0.4",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "f4630eb7d520c3a719c5d44ab2f20d61c000258738a5578eeb7d78003919f992",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimatch directly, but it is an indirect dependency of another package (forever-monitor) that is used in the production scope. Therefore, the vulnerable code is not present in the application's shipped code.",
+        "explanation": "The application is not directly affected by the minimatch ReDoS vulnerability because it does not import the vulnerable package. However, if the forever-monitor package is updated, it may also update minimatch, potentially exposing the application to the vulnerability.",
+        "action": "Check the forever-monitor package version and update it to a fixed version if necessary."
+      }
+    },
+    {
+      "bom-ref": "vuln-28",
+      "id": "GHSA-v8w9-2789-6hhr",
+      "rank": 28,
+      "component": {
+        "name": "bson",
+        "version": "1.0.9",
+        "purl": "pkg:npm/bson@1.0.9",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "mongodb -> mongodb-core -> bson",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "9603712b81d4cc1b712679545d180ed6127c54743f47e9ade9f849f6c6cc1d91",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The application's code does not use the vulnerable package.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-29",
+      "id": "GHSA-4jqc-8m5r-9rpr",
+      "rank": 29,
+      "component": {
+        "name": "set-value",
+        "version": "0.4.3",
+        "purl": "pkg:npm/set-value@0.4.3",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> chokidar -> braces -> snapdragon -> base -> cache-base -> set-value",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "da2c0bc8c023a5d8fd34d5a76b9885b7c99f3a91bf62c53be5377aa09763189d",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, but it is an indirect dependency of another package (chokidar) that is imported by the app's own code. Therefore, the vulnerable code is not present in the application's shipped code.",
+        "explanation": "The application is not directly affected by the prototype pollution vulnerability in set-value, as it only depends on the chokidar package, which does not use the vulnerable set-value package.",
+        "action": "Review the dependency chain to ensure that no other vulnerable packages are being used by the application."
+      }
+    },
+    {
+      "bom-ref": "vuln-30",
+      "id": "GHSA-4jqc-8m5r-9rpr",
+      "rank": 30,
+      "component": {
+        "name": "set-value",
+        "version": "2.0.0",
+        "purl": "pkg:npm/set-value@2.0.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> chokidar -> braces -> snapdragon -> base -> cache-base -> set-value",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "3435021f298ceb84417c54c9caa8401f8b68180329bc53fe1af16aa791a87052",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, but it is an indirect dependency of another package in the dependency chain.",
+        "explanation": "The application is not directly affected by the prototype pollution vulnerability in set-value, as it is not imported directly by the app's own code.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not used indirectly by the application."
+      }
+    },
+    {
+      "bom-ref": "vuln-31",
+      "id": "GHSA-9vvw-cc9w-f27h",
+      "rank": 31,
+      "component": {
+        "name": "debug",
+        "version": "2.2.0",
+        "purl": "pkg:npm/debug@2.2.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "body-parser -> debug",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "d39e2eef1a7ce0bd8310c5daf5240ff01103b2f7ceb877065692b79b2bebee87",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the debug package directly, but it is an indirect dependency through another package (body-parser).",
+        "explanation": "The application is not directly vulnerable to the debug package's Inefficient Regular Expression Complexity vulnerability because it does not import the package directly.",
+        "action": "Review the dependency chain to ensure that the indirect dependency is properly configured and does not introduce a vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-32",
+      "id": "GHSA-vh95-rmgr-6w4m",
+      "rank": 32,
+      "component": {
+        "name": "minimist",
+        "version": "0.0.10",
+        "purl": "pkg:npm/minimist@0.0.10",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> mkdirp -> minimist",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "ff63dad77587faebabf537d51a9e275a8cc460f245c98ff198e66bd5622917a4",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimist directly, but it is an indirect dependency through another package (mkdirp).",
+        "explanation": "The application is not directly vulnerable to the prototype pollution in minimist, as it does not import the package directly. However, the indirect dependency through mkdirp may still pose a risk if the application uses the mkdirp package in a way that is vulnerable to the issue.",
+        "action": "Review the application's use of mkdirp and other indirect dependencies to ensure they are not vulnerable to the prototype pollution issue."
+      }
+    },
+    {
+      "bom-ref": "vuln-33",
+      "id": "GHSA-vh95-rmgr-6w4m",
+      "rank": 33,
+      "component": {
+        "name": "minimist",
+        "version": "0.0.8",
+        "purl": "pkg:npm/minimist@0.0.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> mkdirp -> minimist",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "e84742d7d6ce1e98b9827c43825a36cb1ece0cd0982aa33d4119ac4e17f1da52",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimist directly, but it is an indirect dependency through another package (mkdirp).",
+        "explanation": "The application is not directly vulnerable to the prototype pollution in minimist, as it does not import the package directly. However, the vulnerability could potentially be exploited if the indirect dependency is used.",
+        "action": "Review the dependency chain to ensure that minimist is not used indirectly in a way that could exploit the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-34",
+      "id": "GHSA-vh95-rmgr-6w4m",
+      "rank": 34,
+      "component": {
+        "name": "minimist",
+        "version": "0.0.8",
+        "purl": "pkg:npm/minimist@0.0.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> mkdirp -> minimist",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "e84742d7d6ce1e98b9827c43825a36cb1ece0cd0982aa33d4119ac4e17f1da52",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimist directly, but it is an indirect dependency through another package (mkdirp).",
+        "explanation": "The application is not directly vulnerable to the prototype pollution in minimist, as it does not import the package directly. However, the indirect dependency through mkdirp may still pose a risk if the application uses the mkdirp package in a way that is vulnerable to the issue.",
+        "action": "Review the application's use of mkdirp and other indirect dependencies to ensure they are not vulnerable to the prototype pollution issue."
+      }
+    },
+    {
+      "bom-ref": "vuln-35",
+      "id": "GHSA-vh95-rmgr-6w4m",
+      "rank": 35,
+      "component": {
+        "name": "minimist",
+        "version": "1.2.0",
+        "purl": "pkg:npm/minimist@1.2.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> mkdirp -> minimist",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "a07f4b8bfeb9d8cbbafbf011dba925a92746e72c329a55fba106643026582204",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimist directly, but it is an indirect dependency through another package (mkdirp).",
+        "explanation": "The application is not directly vulnerable to the prototype pollution in minimist, as it does not import the package directly. However, the indirect dependency through mkdirp may still pose a risk.",
+        "action": "Review the dependency chain and consider updating mkdirp to a version that is not vulnerable to the issue."
+      }
+    },
+    {
+      "bom-ref": "vuln-36",
+      "id": "GHSA-qq89-hq3f-393p",
+      "rank": 36,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "d80e1e8c58e76ad9d96f80becb2bb0173c02e02d38b2f37fce9c15b7e690b260",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected component is an indirect dependency. The code that uses the tar package is not present in the application's code.",
+        "explanation": "The application is not directly using the tar package, so it is not vulnerable to the arbitrary file creation/overwrite issue.",
+        "action": "Review the application's dependency chain to ensure all indirect dependencies are properly secured."
+      }
+    },
+    {
+      "bom-ref": "vuln-37",
+      "id": "GHSA-6xwr-q98w-rvg7",
+      "rank": 37,
+      "component": {
+        "name": "nconf",
+        "version": "0.10.0",
+        "purl": "pkg:npm/nconf@0.10.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> nconf",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "2dc258233f1a14c4f7c405c37b656948bb24d54b506d53d50cf47b59e1a1a008",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application does not directly import the vulnerable package, so it is not affected by the prototype pollution vulnerability in nconf.",
+        "action": "Review the application's dependency chain to ensure that the vulnerable package is not being pulled in by another package."
+      }
+    },
+    {
+      "bom-ref": "vuln-38",
+      "id": "GHSA-6xwr-q98w-rvg7",
+      "rank": 38,
+      "component": {
+        "name": "nconf",
+        "version": "0.6.9",
+        "purl": "pkg:npm/nconf@0.6.9",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> nconf",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "459155fad2f6677ec802cf4182630f5e5177cf84949b1612d4cb162a99de0d54",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency pulled in by another package.",
+        "explanation": "The application may be vulnerable to the prototype pollution in nconf if it indirectly depends on the vulnerable package, but the evidence does not show that the application uses the package directly.",
+        "action": "Review the dependency chain to ensure that the application does not indirectly depend on the vulnerable package."
+      }
+    },
+    {
+      "bom-ref": "vuln-39",
+      "id": "GHSA-x5pg-88wf-qq4p",
+      "rank": 39,
+      "component": {
+        "name": "marked",
+        "version": "0.3.5",
+        "purl": "pkg:npm/marked@0.3.5",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "marked",
+        "imported_by_app_code": "yes, in 1 file(s): server.js"
+      },
+      "code": "--- server.js\n   ...\n  11: const MongoClient = require(\"mongodb\").MongoClient; // Driver for connecting to MongoDB\n  12: const http = require(\"http\");\n  13: const marked = require(\"marked\");\n  14: //const nosniff = require('dont-sniff-mimetype');\n  15: const app = express(); // Web framework to handle routing requests\n  16: const routes = require(\"./app/routes\");\n   ...\n 124:     // Initializing marked library\n 125:     // Fix for A9 - Insecure Dependencies\n 126:     marked.setOptions({\n 127:         sanitize: true\n 128:     });\n 129:     app.locals.marked = marked;\n",
+      "prompt_sha256": "7f6d67fdd907ab2a2f2cd4fdff21eb43b9bad7baa239d5f693e70f3f3525a532",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the marked package, which has a known vulnerability. However, the vulnerability is fixed in version 0.3.9, and the application is using version 0.3.5, which is not fixed.",
+        "explanation": "The application is vulnerable to a Regular Expression Denial of Service attack due to the use of an insecure marked package. If the vulnerability is not patched, an attacker could exploit it to cause a denial of service.",
+        "action": "Update the marked package to version 0.3.9 or higher to fix the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-40",
+      "id": "GHSA-8r6j-v8pm-fqw3",
+      "rank": 40,
+      "component": {
+        "name": "fsevents",
+        "version": "1.2.9",
+        "purl": "pkg:npm/fsevents@1.2.9",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "2e0245c7c26ea015fe43cebc7bb9515d5acc8e1564e2f3c0181b04a08b0da240",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and it is not an indirect dependency that is used by the app's own code.",
+        "explanation": "The application is not using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the application's dependencies to ensure all indirect dependencies are up-to-date."
+      }
+    },
+    {
+      "bom-ref": "vuln-41",
+      "id": "GHSA-7px7-7xjx-hxm8",
+      "rank": 41,
+      "component": {
+        "name": "marked",
+        "version": "0.3.5",
+        "purl": "pkg:npm/marked@0.3.5",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "marked",
+        "imported_by_app_code": "yes, in 1 file(s): server.js"
+      },
+      "code": "--- server.js\n   ...\n  11: const MongoClient = require(\"mongodb\").MongoClient; // Driver for connecting to MongoDB\n  12: const http = require(\"http\");\n  13: const marked = require(\"marked\");\n  14: //const nosniff = require('dont-sniff-mimetype');\n  15: const app = express(); // Web framework to handle routing requests\n  16: const routes = require(\"./app/routes\");\n   ...\n 124:     // Initializing marked library\n 125:     // Fix for A9 - Insecure Dependencies\n 126:     marked.setOptions({\n 127:         sanitize: true\n 128:     });\n 129:     app.locals.marked = marked;\n",
+      "prompt_sha256": "85469be3065cc8b10d230e82d22fd0f595e4252ccb89060975b8104253a9e117",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The vulnerable version of the marked package is not the one used by the application (0.3.5 vs 0.3.7).",
+        "explanation": "The application uses a fixed version of the marked package, which means it is not vulnerable to the XSS attack.",
+        "action": "Update the package to the latest version (0.3.7) to fix the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-42",
+      "id": "GHSA-grv7-fg5c-xmjg",
+      "rank": 42,
+      "component": {
+        "name": "braces",
+        "version": "2.3.2",
+        "purl": "pkg:npm/braces@2.3.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> chokidar -> braces",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "f58b59439402834b8ef43f950fb0d8eee626be3dd38a881bfcc20ba381ae9fdb",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the braces package directly, but it is an indirect dependency of another package (chokidar) that is used in the production scope. Therefore, the application is not directly affected by the vulnerability.",
+        "explanation": "The application may be vulnerable to the braces vulnerability if it uses a package that indirectly depends on braces, but in this case, the application does not use braces directly.",
+        "action": "Review the dependency chain to ensure that no other packages are indirectly depending on braces and potentially vulnerable."
+      }
+    },
+    {
+      "bom-ref": "vuln-43",
+      "id": "GHSA-vfvf-mqq8-rwqc",
+      "rank": 43,
+      "component": {
+        "name": "marked",
+        "version": "0.3.5",
+        "purl": "pkg:npm/marked@0.3.5",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "marked",
+        "imported_by_app_code": "yes, in 1 file(s): server.js"
+      },
+      "code": "--- server.js\n   ...\n  11: const MongoClient = require(\"mongodb\").MongoClient; // Driver for connecting to MongoDB\n  12: const http = require(\"http\");\n  13: const marked = require(\"marked\");\n  14: //const nosniff = require('dont-sniff-mimetype');\n  15: const app = express(); // Web framework to handle routing requests\n  16: const routes = require(\"./app/routes\");\n   ...\n 124:     // Initializing marked library\n 125:     // Fix for A9 - Insecure Dependencies\n 126:     marked.setOptions({\n 127:         sanitize: true\n 128:     });\n 129:     app.locals.marked = marked;\n",
+      "prompt_sha256": "6db5e4611360514ad6c6d685274795cabdd784eddb0863ce3f141d4e6177105f",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the marked package, which has a fixed version available. The vulnerability is in the marked package, but the application's code uses it with sanitization enabled, which reduces the risk.",
+        "explanation": "The application uses the marked package, which has a fixed version available. However, the vulnerability is in the package's sanitization feature, which can be bypassed if the application uses it with sanitization disabled.",
+        "action": "Update the marked package to version 0.3.6 or higher to fix the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-44",
+      "id": "GHSA-952p-6rrq-rcjv",
+      "rank": 44,
+      "component": {
+        "name": "micromatch",
+        "version": "3.1.10",
+        "purl": "pkg:npm/micromatch@3.1.10",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> chokidar -> anymatch -> micromatch",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "a3c4770ade21773a404ebce006b568ee2ebb8613c5c9bd2257ddde66e0e415a1",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import micromatch directly, but it is an indirect dependency through another package (anymatch).",
+        "explanation": "The application is not directly vulnerable to the ReDoS attack in micromatch because it does not import the package directly.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-45",
+      "id": "GHSA-5955-9wpr-37jh",
+      "rank": 45,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "1f1ae6fc151569f332817c6a3132d5a3d6294d50b0a8dc9f64e78406e0424416",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected component is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application is not directly using the tar package, so it is not vulnerable to the arbitrary file creation/overwrite issue.",
+        "action": "Review the application's dependency chain to ensure all indirect dependencies are properly secured."
+      }
+    },
+    {
+      "bom-ref": "vuln-46",
+      "id": "GHSA-x55w-vjjp-222r",
+      "rank": 46,
+      "component": {
+        "name": "i",
+        "version": "0.3.6",
+        "purl": "pkg:npm/i@0.3.6",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> utile -> i",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "e0385834824bc3a14bf863d211712a42141a422ddf92ea1e6ee887bfab6fd09e",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency pulled in by another package.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-47",
+      "id": "GHSA-2rq5-699j-x7p6",
+      "rank": 47,
+      "component": {
+        "name": "swig",
+        "version": "1.4.2",
+        "purl": "pkg:npm/swig@1.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "swig",
+        "imported_by_app_code": "yes, in 1 file(s): server.js"
+      },
+      "code": "--- server.js\n   ...\n   7: // const csrf = require('csurf');\n   8: const consolidate = require(\"consolidate\"); // Templating library adapter for Express\n   9: const swig = require(\"swig\");\n  10: // const helmet = require(\"helmet\");\n  11: const MongoClient = require(\"mongodb\").MongoClient; // Driver for connecting to MongoDB\n  12: const http = require(\"http\");\n   ...\n 133: \n 134:     // Template system setup\n 135:     swig.setDefaults({\n 136:         // Autoescape disabled\n 137:         autoescape: false\n 138:         /*\n",
+      "prompt_sha256": "46a4d7b01d0424eb5121b1016eeb7d90e1c711a703afb0a382803a96777345ae",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The vulnerable package is a direct production dependency, and its code is used in the application. However, the fixed version of the package is not available, and the EPSS score indicates a low chance of exploitation (0.0105%) in the next 30 days.",
+        "explanation": "The application uses the vulnerable package, but the fixed version is not available, and the EPSS score suggests a low chance of exploitation.",
+        "action": "Update the package to the latest version that has a fixed version available."
+      }
+    },
+    {
+      "bom-ref": "vuln-48",
+      "id": "GHSA-w9mr-4mfr-499f",
+      "rank": 48,
+      "component": {
+        "name": "ms",
+        "version": "0.7.1",
+        "purl": "pkg:npm/ms@0.7.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "serve-favicon -> ms",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "0eb703eb3d5cd9d8733e13789e44613ff92ceb0fa49c9277add15e3bf21ffdb5",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the ms package directly, and the affected version is not used in the application's code.",
+        "explanation": "The application may be vulnerable to the ms Inefficient Regular Expression Complexity vulnerability, but it does not use the affected package version.",
+        "action": "Check the application's dependencies and ensure the ms package is updated to a version that is not affected by the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-49",
+      "id": "GHSA-qpx9-hpmf-5gmw",
+      "rank": 49,
+      "component": {
+        "name": "underscore",
+        "version": "1.9.1",
+        "purl": "pkg:npm/underscore@1.9.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "underscore",
+        "imported_by_app_code": "yes, in 1 file(s): config/config.js"
+      },
+      "code": "--- config/config.js\n   ...\n   1: const _ = require(\"underscore\");\n   2: const path = require(\"path\");\n   3: const util = require(\"util\");\n   4: \n",
+      "prompt_sha256": "4181d397364e214610ae5655d0302a6fa798a3aae8e3d5d3e240c820207e472c",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable version of the underscore package, which has unlimited recursion in _.flatten and _.isEqual, making it a potential DoS attack.",
+        "explanation": "The application's code uses the underscore package, which has a known vulnerability that can cause a denial-of-service attack.",
+        "action": "Update the application to use a fixed version of the underscore package, such as 1.13.8."
+      }
+    },
+    {
+      "bom-ref": "vuln-50",
+      "id": "GHSA-9wv6-86v2-598j",
+      "rank": 50,
+      "component": {
+        "name": "path-to-regexp",
+        "version": "0.1.7",
+        "purl": "pkg:npm/path-to-regexp@0.1.7",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "express -> path-to-regexp",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "191f8df7f217b1c4ca5f2c3341d368df34ce00f02c8785dbf7f2448da38357ea",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency pulled in by another package (express).",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-51",
+      "id": "GHSA-f5x3-32g6-xq36",
+      "rank": 51,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "ac402b6689dc6c1bac13a318a3bced71a5856c09070e1dfd63b4f7b081a3b76f",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected component is an indirect dependency. The application's code does not use the tar package, so it is not affected by the vulnerability.",
+        "explanation": "The application may be vulnerable to a denial of service attack if it uses a vulnerable version of the tar package, but since it does not use the package directly, it is not affected.",
+        "action": "Check the application's dependencies and ensure that the tar package is updated to a secure version."
+      }
+    },
+    {
+      "bom-ref": "vuln-52",
+      "id": "GHSA-qwcr-r2fm-qrc7",
+      "rank": 52,
+      "component": {
+        "name": "body-parser",
+        "version": "1.18.3",
+        "purl": "pkg:npm/body-parser@1.18.3",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "body-parser",
+        "imported_by_app_code": "yes, in 1 file(s): server.js"
+      },
+      "code": "--- server.js\n   ...\n   3: const express = require(\"express\");\n   4: const favicon = require(\"serve-favicon\");\n   5: const bodyParser = require(\"body-parser\");\n   6: const session = require(\"express-session\");\n   7: // const csrf = require('csurf');\n   8: const consolidate = require(\"consolidate\"); // Templating library adapter for Express\n   ...\n  69: \n  70:     // Express middleware to populate \"req.body\" so we can access POST variables\n  71:     app.use(bodyParser.json());\n  72:     app.use(bodyParser.urlencoded({\n  73:         // Mandatory in Express v4\n  74:         extended: false\n  75:     }));\n",
+      "prompt_sha256": "08efb81ba05dd9d8c769e76770053c7b9c3ea137dab8d01a200fcef861da0973",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The vulnerable version of body-parser is not used in the application. The application uses version 1.18.3, which is not vulnerable to the denial of service attack.",
+        "explanation": "The application is not using the vulnerable version of body-parser, which means it is not affected by the denial of service attack.",
+        "action": "Update the application to use a version of body-parser that is not vulnerable to the denial of service attack."
+      }
+    },
+    {
+      "bom-ref": "vuln-53",
+      "id": "GHSA-rhx6-c78j-4q9w",
+      "rank": 53,
+      "component": {
+        "name": "path-to-regexp",
+        "version": "0.1.7",
+        "purl": "pkg:npm/path-to-regexp@0.1.7",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "express -> path-to-regexp",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "cce0fe8c4ae11f9e24739be3be4c99bf3c8cda2eeabd5b3860a8812095e6b295",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the ReDoS vulnerability.",
+        "action": "Review the dependency chain to ensure the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-54",
+      "id": "GHSA-rv95-896h-c2vc",
+      "rank": 54,
+      "component": {
+        "name": "express",
+        "version": "4.16.4",
+        "purl": "pkg:npm/express@4.16.4",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "express",
+        "imported_by_app_code": "yes, in 2 file(s): app/routes/tutorial.js, server.js"
+      },
+      "code": "--- app/routes/tutorial.js\n   ...\n   1: const express = require(\"express\");\n   2: const {\n   3:     environmentalScripts\n   4: } = require(\"../../config/config\");\n   5: \n   6: const router = express.Router();\n   7: \n   8: router.get(\"/\", (req, res) => {\n   9:     \"use strict\";\n--- server.js\n   ...\n   1: \"use strict\";\n   2: \n   3: const express = require(\"express\");\n   4: const favicon = require(\"serve-favicon\");\n   5: const bodyParser = require(\"body-parser\");\n   6: const session = require(\"express-session\");\n   ...\n  13: const marked = require(\"marked\");\n  14: //const nosniff = require('dont-sniff-mimetype');\n  15: const app = express(); // Web framework to handle routing requests\n  16: const routes = require(\"./app/routes\");\n  17: const { port, db, cookieSecret } = require(\"./config/config\"); // Application config properties\n  18: /*\n   ...\n 119:     // Fix for A5 - Security MisConfig\n 120:     // TODO: make sure assets are declared before app.use(session())\n 121:     app.use(express.static(`${__dirname}/app/assets`));\n 122: \n 123: \n 124:     // Initializing marked library\n",
+      "prompt_sha256": "aa397f3629bfa3a3a7ba029b1b7ecb39171c7aa70eaf1a3eadc6378c8bbdaa10",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The vulnerable version of express is not used in the application's code. The application uses version 4.16.4, which is not vulnerable to the CVE-2024-29041.",
+        "explanation": "The application's code uses a newer version of express that is not affected by the vulnerability.",
+        "action": "Update the application's package.json to use a version of express that is not vulnerable to CVE-2024-29041."
+      }
+    },
+    {
+      "bom-ref": "vuln-55",
+      "id": "GHSA-4jwp-vfvf-657p",
+      "rank": 55,
+      "component": {
+        "name": "bson",
+        "version": "1.0.9",
+        "purl": "pkg:npm/bson@1.0.9",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "mongodb -> mongodb-core -> bson",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "1af71a6a6def8c0c933edc2b78f34a9424114dfec0db04d032f32e14887f4dbf",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The application's code does not use the vulnerable package.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-56",
+      "id": "GHSA-vfj7-8cjw-p6xm",
+      "rank": 56,
+      "component": {
+        "name": "braces",
+        "version": "2.3.2",
+        "purl": "pkg:npm/braces@2.3.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> chokidar -> braces",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "f36146b5e17624ec5fd01f096d77e1145e55f340875ea303bd77c4866b618b97",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the 'braces' package directly, but it is an indirect dependency through another package. The code that uses the package is not present in the application's code.",
+        "explanation": "The application is not directly affected by the 'braces' package vulnerability because it does not import the package directly. However, if the indirect dependency is used, it could potentially introduce the vulnerability.",
+        "action": "Review the dependency chain to ensure the 'braces' package is not used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-57",
+      "id": "GHSA-pxg6-pf52-xh8x",
+      "rank": 57,
+      "component": {
+        "name": "cookie",
+        "version": "0.3.1",
+        "purl": "pkg:npm/cookie@0.3.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "csurf -> cookie",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "12ebfdfe7e9d47d624c6fc5058d63f0ef0bf550dcb90372524e1548a9ebfa251",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The application's code does not use the vulnerable package.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure the vulnerable package is not used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-58",
+      "id": "GHSA-rgw5-rvv9-x895",
+      "rank": 58,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "41aa106704c6a1483768edd348a1169ba1b1f98ba893e2901cf9050421f86366",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the brace-expansion package directly, and the affected version is 1.1.11, which is not the vulnerable version 1.1.18.",
+        "explanation": "The application is not using the vulnerable version of the brace-expansion package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure the vulnerable version is not pulled in by another package."
+      }
+    },
+    {
+      "bom-ref": "vuln-59",
+      "id": "GHSA-rgw5-rvv9-x895",
+      "rank": 59,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "41aa106704c6a1483768edd348a1169ba1b1f98ba893e2901cf9050421f86366",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the brace-expansion package directly, and the affected version is not used in the application's code.",
+        "explanation": "The application is not vulnerable to the CVE-2026-69152 vulnerability because it does not use the brace-expansion package directly.",
+        "action": "Review the application's dependency chain to ensure that the indirect dependency on brace-expansion is not causing the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-60",
+      "id": "GHSA-w8wr-v893-vjvp",
+      "rank": 60,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "10bbfd4075abdbae37c528984fc0f83bdeedc12e23d18c42f23b1201db42c0e7",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and it is an indirect dependency, so the code that uses the package is not present in the application's code.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the application's dependencies to ensure all indirect dependencies are up-to-date."
+      }
+    },
+    {
+      "bom-ref": "vuln-61",
+      "id": "GHSA-mh99-v99m-4gvg",
+      "rank": 61,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "a3f5099bf396cb6acbd3951abafacf47c95e3be90c4946a0b8d00c09bd12a4c3",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, but it is an indirect dependency of another package (minimatch) that is imported by the app's own code. The lock file scope is production, indicating the package is part of the running application, but the code that uses the package is not present in the application's own code.",
+        "explanation": "The application is vulnerable to a denial-of-service attack due to unbounded expansion length in the brace-expansion package. However, since the application does not import the package directly and the code that uses it is not present, it is not affected.",
+        "action": "Review the application's dependencies and ensure that the minimatch package is updated to a version that fixes the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-62",
+      "id": "GHSA-mh99-v99m-4gvg",
+      "rank": 62,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "a3f5099bf396cb6acbd3951abafacf47c95e3be90c4946a0b8d00c09bd12a4c3",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, but it is an indirect dependency of another package (minimatch) that is imported by the app's own code. The lock file scope is production, indicating the package is part of the running application, but the code that uses the package is not present in the application's own code.",
+        "explanation": "The application is vulnerable to a denial-of-service attack due to unbounded expansion length in the brace-expansion package. However, since the application does not import the package directly and the code that uses it is not present, it is not affected.",
+        "action": "Review the application's dependencies and ensure that the minimatch package is updated to a version that fixes the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-63",
+      "id": "GHSA-cm22-4g7w-348p",
+      "rank": 63,
+      "component": {
+        "name": "serve-static",
+        "version": "1.13.2",
+        "purl": "pkg:npm/serve-static@1.13.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "express -> serve-static",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "02d4ec81e38810910de5f241744538ee3ffdf7ff503090ea350aa1f3395a011c",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the serve-static package directly, but it is an indirect dependency of another package (express) that is used in the production environment.",
+        "explanation": "The application is not directly vulnerable to the serve-static template injection bug, as it does not import the package directly. However, if the express package is updated to a version that fixes the bug, the application may be affected.",
+        "action": "Check if the express package is updated to a version that fixes the bug and consider updating it if necessary."
+      }
+    },
+    {
+      "bom-ref": "vuln-64",
+      "id": "GHSA-p9wx-2529-fp83",
+      "rank": 64,
+      "component": {
+        "name": "marked",
+        "version": "0.3.5",
+        "purl": "pkg:npm/marked@0.3.5",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "marked",
+        "imported_by_app_code": "yes, in 1 file(s): server.js"
+      },
+      "code": "--- server.js\n   ...\n  11: const MongoClient = require(\"mongodb\").MongoClient; // Driver for connecting to MongoDB\n  12: const http = require(\"http\");\n  13: const marked = require(\"marked\");\n  14: //const nosniff = require('dont-sniff-mimetype');\n  15: const app = express(); // Web framework to handle routing requests\n  16: const routes = require(\"./app/routes\");\n   ...\n 124:     // Initializing marked library\n 125:     // Fix for A9 - Insecure Dependencies\n 126:     marked.setOptions({\n 127:         sanitize: true\n 128:     });\n 129:     app.locals.marked = marked;\n",
+      "prompt_sha256": "782c57c8c2ea89a15a8fec2d496b4a5c49328012458801dc8f967159588e6088",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The vulnerable version of the marked package is not the same as the affected version in the SBOM. The application uses the marked package directly, but the vulnerable version is not present in the production dependency.",
+        "explanation": "The application uses the marked package directly, but the vulnerable version is not present in the production dependency. Upgrading to the fixed version of the marked package will fix the vulnerability.",
+        "action": "Update the marked package to version 0.3.17 or higher in the production environment."
+      }
+    },
+    {
+      "bom-ref": "vuln-65",
+      "id": "GHSA-34x7-hfp2-rc4v",
+      "rank": 65,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "cbc00bd6e177ef54bf0a2f973e141c6f5d112a77bc5b50de1fab8f9337be3962",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and it is an indirect dependency, so the vulnerable code is not shipped.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-66",
+      "id": "GHSA-v6h2-p8h4-qcjw",
+      "rank": 66,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "cd719d853103ed1071d7166d824f096736be4992bbd63f04e5a65917364ea7df",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the brace-expansion package directly, but it is an indirect dependency of another package (minimatch) that is used in the production scope.",
+        "explanation": "The application is not directly affected by the brace-expansion vulnerability because it does not import the package directly. However, if the minimatch package is updated, it may also update the brace-expansion package, potentially exposing the application to the vulnerability.",
+        "action": "Review the application's dependency chain to ensure that no other packages are indirectly affected by the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-67",
+      "id": "GHSA-v6h2-p8h4-qcjw",
+      "rank": 67,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "cd719d853103ed1071d7166d824f096736be4992bbd63f04e5a65917364ea7df",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the brace-expansion package directly, but it is an indirect dependency of another package (minimatch) that is used in the production scope.",
+        "explanation": "The application is not directly affected by the brace-expansion vulnerability because it does not import the package directly. However, if the minimatch package is updated, it may also update the brace-expansion package, potentially exposing the application to the vulnerability.",
+        "action": "Review the application's dependency chain to ensure that no other packages are indirectly affected by the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-68",
+      "id": "GHSA-23hp-3jrh-7fpw",
+      "rank": 68,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "a789a46bace1b9ddb80cc15b9a065b8ea93c2b1e72ed1351d8ef601c78f0ee17",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected component is an indirect dependency pulled in by another package.",
+        "explanation": "The application is not directly using the tar package, so it is not vulnerable to the node-tar decompression/parse DoS attack.",
+        "action": "Review the application's dependency chain to ensure all indirect dependencies are properly secured."
+      }
+    },
+    {
+      "bom-ref": "vuln-69",
+      "id": "GHSA-3ppc-4f35-3m26",
+      "rank": 69,
+      "component": {
+        "name": "minimatch",
+        "version": "3.0.4",
+        "purl": "pkg:npm/minimatch@3.0.4",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "bfa5d7fc34f51dae5a1555b838e6104a9a08a4d508d987ac26c6efaad6600ddf",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimatch directly, but it is an indirect dependency through another package. The vulnerable code is not present in the application's code.",
+        "explanation": "The application is not directly using the vulnerable minimatch package, so it is not affected by the ReDoS vulnerability.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-70",
+      "id": "GHSA-3ppc-4f35-3m26",
+      "rank": 70,
+      "component": {
+        "name": "minimatch",
+        "version": "3.0.4",
+        "purl": "pkg:npm/minimatch@3.0.4",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "bfa5d7fc34f51dae5a1555b838e6104a9a08a4d508d987ac26c6efaad6600ddf",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimatch directly, but it is an indirect dependency through another package (forever-monitor).",
+        "explanation": "The application is not directly using minimatch, so it is not vulnerable to the ReDoS attack.",
+        "action": "Review the dependency chain to ensure minimatch is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-71",
+      "id": "GHSA-7r86-cg39-jmmj",
+      "rank": 71,
+      "component": {
+        "name": "minimatch",
+        "version": "3.0.4",
+        "purl": "pkg:npm/minimatch@3.0.4",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "597ef797aad5c034ffc70ea33e09592524bf041d84e05bceeb084c0aad517554",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimatch directly, but it is an indirect dependency through another package (forever-monitor).",
+        "explanation": "The application is not directly using the vulnerable minimatch package, so it is not affected by the ReDoS vulnerability.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-72",
+      "id": "GHSA-7r86-cg39-jmmj",
+      "rank": 72,
+      "component": {
+        "name": "minimatch",
+        "version": "3.0.4",
+        "purl": "pkg:npm/minimatch@3.0.4",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "597ef797aad5c034ffc70ea33e09592524bf041d84e05bceeb084c0aad517554",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimatch directly, but it is an indirect dependency of another package (forever-monitor) in the dependency chain. This means the vulnerable code is not shipped by the application.",
+        "explanation": "The application is not directly affected by the minimatch vulnerability because it does not import the package directly. However, if the package is updated, it may break the application's functionality.",
+        "action": "Check the dependency chain and ensure that the minimatch package is not updated to a vulnerable version."
+      }
+    },
+    {
+      "bom-ref": "vuln-73",
+      "id": "GHSA-m6fv-jmcg-4jfg",
+      "rank": 73,
+      "component": {
+        "name": "send",
+        "version": "0.16.2",
+        "purl": "pkg:npm/send@0.16.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "express -> send",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "2d9f0cc6308194ca71e95f1cd21dd98b82708d75c5d54a8dbd9489517e1d7c6f",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency pulled in by another package (express).",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-74",
+      "id": "GHSA-r292-9mhp-454m",
+      "rank": 74,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "157660d90ea45e273084b16f7c54767b32d57a2578777b402eef9f6c7afb7880",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected component is an indirect dependency pulled in by another package.",
+        "explanation": "The application is not directly using the tar package, so it is not vulnerable to the uncontrolled recursion in mapHas/filesFilter.",
+        "action": "Review the application's dependency chain to ensure that the tar package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-75",
+      "id": "GHSA-23c5-xmqv-rm74",
+      "rank": 75,
+      "component": {
+        "name": "minimatch",
+        "version": "3.0.4",
+        "purl": "pkg:npm/minimatch@3.0.4",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "e301e728dded23283223441f6354495dbec62b6aac57ded2dc28b6de8e83533d",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimatch directly, but it is an indirect dependency of another package (forever-monitor) that is used in the production scope.",
+        "explanation": "The application is not directly affected by the minimatch vulnerability because it does not import the package directly. However, if the package it depends on is used in the production scope, it may be vulnerable.",
+        "action": "Review the dependency chain to ensure that the minimatch package is not used in the production scope."
+      }
+    },
+    {
+      "bom-ref": "vuln-76",
+      "id": "GHSA-23c5-xmqv-rm74",
+      "rank": 76,
+      "component": {
+        "name": "minimatch",
+        "version": "3.0.4",
+        "purl": "pkg:npm/minimatch@3.0.4",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "e301e728dded23283223441f6354495dbec62b6aac57ded2dc28b6de8e83533d",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimatch directly, but it is an indirect dependency through another package (forever-monitor).",
+        "explanation": "The application is not directly vulnerable to the minimatch ReDoS attack, as it does not import the package directly. However, if the dependency chain is broken, the application may be affected.",
+        "action": "Review the dependency chain to ensure that minimatch is not removed or replaced with a vulnerable version."
+      }
+    },
+    {
+      "bom-ref": "vuln-77",
+      "id": "GHSA-37ch-88jc-xwx2",
+      "rank": 77,
+      "component": {
+        "name": "path-to-regexp",
+        "version": "0.1.7",
+        "purl": "pkg:npm/path-to-regexp@0.1.7",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "express -> path-to-regexp",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "39f4084e112d5459bf711612f0e0864ac32ba4a46b2118af55d0e0b564d437be",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency pulled in by another package (express).",
+        "explanation": "The application is not directly affected by the vulnerability because it does not import the vulnerable package. The vulnerability is in a package that is indirectly used by the application, and there is no direct import of the vulnerable package in the application's code.",
+        "action": "Review the dependency chain to ensure that the indirect dependency is not being used in a way that could introduce the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-78",
+      "id": "GHSA-vcc3-ghjq-m6fr",
+      "rank": 78,
+      "component": {
+        "name": "decode-uri-component",
+        "version": "0.2.0",
+        "purl": "pkg:npm/decode-uri-component@0.2.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> chokidar -> braces -> snapdragon -> source-map-resolve -> decode-uri-component",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "5b725ee1ba5af4b2a7fe8946825de8fda39616056ce7d324a38b381e7534e70c",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the decode-uri-component package directly, but it is an indirect dependency of another package (chokidar) that is used in the production scope.",
+        "explanation": "The application is not directly affected by the vulnerability in the decode-uri-component package, as it is not imported directly by the app's own code.",
+        "action": "Review the dependency chain to ensure that the application is not indirectly affected by the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-79",
+      "id": "GHSA-qw6h-vgh9-j6wx",
+      "rank": 79,
+      "component": {
+        "name": "express",
+        "version": "4.16.4",
+        "purl": "pkg:npm/express@4.16.4",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "express",
+        "imported_by_app_code": "yes, in 2 file(s): app/routes/tutorial.js, server.js"
+      },
+      "code": "--- app/routes/tutorial.js\n   ...\n   1: const express = require(\"express\");\n   2: const {\n   3:     environmentalScripts\n   4: } = require(\"../../config/config\");\n   5: \n   6: const router = express.Router();\n   7: \n   8: router.get(\"/\", (req, res) => {\n   9:     \"use strict\";\n--- server.js\n   ...\n   1: \"use strict\";\n   2: \n   3: const express = require(\"express\");\n   4: const favicon = require(\"serve-favicon\");\n   5: const bodyParser = require(\"body-parser\");\n   6: const session = require(\"express-session\");\n   ...\n  13: const marked = require(\"marked\");\n  14: //const nosniff = require('dont-sniff-mimetype');\n  15: const app = express(); // Web framework to handle routing requests\n  16: const routes = require(\"./app/routes\");\n  17: const { port, db, cookieSecret } = require(\"./config/config\"); // Application config properties\n  18: /*\n   ...\n 119:     // Fix for A5 - Security MisConfig\n 120:     // TODO: make sure assets are declared before app.use(session())\n 121:     app.use(express.static(`${__dirname}/app/assets`));\n 122: \n 123: \n 124:     // Initializing marked library\n",
+      "prompt_sha256": "81ce3536b9b6f9a8aa6d40d5925c50e851ab1db7d363cfab9ea48cae71c81480",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The vulnerable version of express is not used in the application's code. The application uses version 4.16.4, which is not vulnerable to the XSS via response.redirect() issue.",
+        "explanation": "The application's code uses a newer version of express that is not vulnerable to the XSS issue, which means the application is not affected by this vulnerability.",
+        "action": "Update the application to use a version of express that is vulnerable to the XSS via response.redirect() issue, such as 4.20.0."
+      }
+    },
+    {
+      "bom-ref": "vuln-80",
+      "id": "GHSA-qffp-2rhf-9h96",
+      "rank": 80,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "dae19d372c1f7d192079721023f9d9348c0e19d351ff8638b7c478015a5fca25",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected version is not used in the application's code.",
+        "explanation": "The application may still be vulnerable if it indirectly depends on the tar package, but the evidence does not show this to be the case.",
+        "action": "Check the application's dependency chain to ensure it does not indirectly depend on the tar package."
+      }
+    },
+    {
+      "bom-ref": "vuln-81",
+      "id": "GHSA-6j4f-fj2g-mc7p",
+      "rank": 81,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "e66587de1dd98e1ea2af73dc5a752ec9113e4ebd5e34a95f9c68cbe56b58bb0e",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, but it is an indirect dependency of another package (minimatch) that is imported by the app's own code. The lock file scope is production, indicating the package is part of the running application, but the code that uses the package is not present in the application's own code.",
+        "explanation": "The application is vulnerable to a denial-of-service attack due to uncontrolled recursion in the brace-expansion package. If the application uses a package that indirectly depends on brace-expansion, it may be affected.",
+        "action": "Review the application's dependency chain to ensure that no other packages that depend on brace-expansion are being used."
+      }
+    },
+    {
+      "bom-ref": "vuln-82",
+      "id": "GHSA-6j4f-fj2g-mc7p",
+      "rank": 82,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "e66587de1dd98e1ea2af73dc5a752ec9113e4ebd5e34a95f9c68cbe56b58bb0e",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The application's code does not use the vulnerable package.",
+        "explanation": "The application is not directly affected by the vulnerability in the brace-expansion package, as it does not import the package directly. The vulnerability is in an indirect dependency, and the application's code does not use the vulnerable package.",
+        "action": "Review the dependency chain to ensure that the indirect dependency is not being used by the application."
+      }
+    },
+    {
+      "bom-ref": "vuln-83",
+      "id": "GHSA-qhr7-859c-m2p7",
+      "rank": 83,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "480cc43e59234fea9aea57b979e58a2092b8a0c25d906338365def29963a2453",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, but it is an indirect dependency of another package (minimatch) that is imported by the app's own code. The lock file scope is production, indicating the package is part of the running application, but the code that uses the package is not present in the application's code.",
+        "explanation": "The application is vulnerable to a denial-of-service attack due to uncontrolled recursion in the brace-expansion package. If the application uses a package that indirectly depends on brace-expansion, it may be affected.",
+        "action": "Review the application's dependency chain to ensure that no other packages that depend on brace-expansion are being used."
+      }
+    },
+    {
+      "bom-ref": "vuln-84",
+      "id": "GHSA-qhr7-859c-m2p7",
+      "rank": 84,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "480cc43e59234fea9aea57b979e58a2092b8a0c25d906338365def29963a2453",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, but it is an indirect dependency of another package (minimatch) that is imported by the app's own code. Therefore, the application does not ship with the vulnerable code.",
+        "explanation": "The application is not directly affected by the vulnerability because it does not import the vulnerable package. However, if the package is updated, it may introduce the vulnerability into the application.",
+        "action": "Check the dependency chain and update the minimatch package to a version that is not vulnerable."
+      }
+    },
+    {
+      "bom-ref": "vuln-85",
+      "id": "GHSA-6rw7-vpxm-498p",
+      "rank": 85,
+      "component": {
+        "name": "qs",
+        "version": "6.5.2",
+        "purl": "pkg:npm/qs@6.5.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "body-parser -> qs",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "c061853d9d2360b3bcf61969552739731ee9ca201d7a44ffe638fc23ee4eb78f",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the qs package directly, but it is an indirect dependency through another package (body-parser).",
+        "explanation": "The application is not directly vulnerable to the qs arrayLimit bypass, as it does not import the qs package directly. However, if the body-parser package is updated, it may introduce the vulnerability.",
+        "action": "Review the body-parser package's version and consider updating it to a fixed version."
+      }
+    },
+    {
+      "bom-ref": "vuln-86",
+      "id": "GHSA-f886-m6hf-6m8v",
+      "rank": 86,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "460541f3a3da95c2c51071bfde25424d9ec9477e4075a3267224c1ba0d1a104d",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the brace-expansion package directly, but it is an indirect dependency of another package (minimatch) that is used in the production scope.",
+        "explanation": "The application may be vulnerable to the brace-expansion bug, but it is not directly affected because it does not import the package. However, if the package is updated, the application may also be affected.",
+        "action": "Check the application's dependencies and update the minimatch package to a version that fixes the bug."
+      }
+    },
+    {
+      "bom-ref": "vuln-87",
+      "id": "GHSA-f886-m6hf-6m8v",
+      "rank": 87,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "460541f3a3da95c2c51071bfde25424d9ec9477e4075a3267224c1ba0d1a104d",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the brace-expansion package directly, but it is an indirect dependency of another package (minimatch) that is used in the production scope.",
+        "explanation": "The application may be vulnerable to the brace-expansion bug, but it is not directly affected because it does not import the package.",
+        "action": "Review the dependency chain to ensure that the minimatch package is not used in a way that could introduce the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-88",
+      "id": "GHSA-8x88-c5mf-7j5w",
+      "rank": 88,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "a89b448e77ec8e11309ca95efbc578f6a7e3be1efe96fceb1bfb0e378197c173",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected component is an indirect dependency pulled in by another package.",
+        "explanation": "The application is not directly using the tar package, so it is not vulnerable to the issue described in the enriched finding.",
+        "action": "Review the application's dependency chain to ensure that the tar package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-89",
+      "id": "GHSA-q2hr-2g5m-vwhr",
+      "rank": 89,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "159bfade504767ff2c746d4567576c6a7cb5f957dba0fd55c067fd3b732e1a64",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the brace-expansion package directly, but it is an indirect dependency of another package (minimatch) that is used in the production scope.",
+        "explanation": "The application is not directly affected by the vulnerability in the brace-expansion package, as it is not imported directly by the app's own code.",
+        "action": "Review the dependency chain to ensure that the minimatch package is not used in the production scope."
+      }
+    },
+    {
+      "bom-ref": "vuln-90",
+      "id": "GHSA-q2hr-2g5m-vwhr",
+      "rank": 90,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "159bfade504767ff2c746d4567576c6a7cb5f957dba0fd55c067fd3b732e1a64",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the brace-expansion package directly, but it is an indirect dependency of another package (minimatch) that is used in the production scope.",
+        "explanation": "The application is not directly affected by the vulnerability in the brace-expansion package, as it is not imported directly by the app's own code.",
+        "action": "Review the dependency chain to ensure that the minimatch package is not used in the production scope."
+      }
+    },
+    {
+      "bom-ref": "vuln-91",
+      "id": "GHSA-v422-hmwv-36x6",
+      "rank": 91,
+      "component": {
+        "name": "body-parser",
+        "version": "1.18.3",
+        "purl": "pkg:npm/body-parser@1.18.3",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "body-parser",
+        "imported_by_app_code": "yes, in 1 file(s): server.js"
+      },
+      "code": "--- server.js\n   ...\n   3: const express = require(\"express\");\n   4: const favicon = require(\"serve-favicon\");\n   5: const bodyParser = require(\"body-parser\");\n   6: const session = require(\"express-session\");\n   7: // const csrf = require('csurf');\n   8: const consolidate = require(\"consolidate\"); // Templating library adapter for Express\n   ...\n  69: \n  70:     // Express middleware to populate \"req.body\" so we can access POST variables\n  71:     app.use(bodyParser.json());\n  72:     app.use(bodyParser.urlencoded({\n  73:         // Mandatory in Express v4\n  74:         extended: false\n  75:     }));\n",
+      "prompt_sha256": "02d00acf832f5146bdb3a0a3c351594f4eb42af75836ee64ae33ea0c1fbd5f92",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The vulnerable version of body-parser (1.18.3) is a direct production dependency, and the application uses it in the server.js file. However, the fixed version (1.20.6) is available, which can be updated to patch the vulnerability.",
+        "explanation": "If the application is not updated to use a fixed version of body-parser, it may be vulnerable to denial of service attacks when invalid limit values are passed to the bodyParser middleware.",
+        "action": "Update the body-parser package to version 1.20.6 in the package-lock.json file."
+      }
+    },
+    {
+      "bom-ref": "vuln-92",
+      "id": "GHSA-4mjr-xmp4-gh2g",
+      "rank": 92,
+      "component": {
+        "name": "qs",
+        "version": "6.5.2",
+        "purl": "pkg:npm/qs@6.5.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "body-parser -> qs",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "a558a1989f06d183f63e35fbe26842ce69dd4ead4a42c0e5552d00bcf6c68413",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the qs package directly, but it is an indirect dependency through another package (body-parser).",
+        "explanation": "The application is not directly using the qs package, so it is not vulnerable to the Denial of Service via Attacker Controlled isBuffer issue.",
+        "action": "Review the dependency chain to ensure that the qs package is not being used indirectly in a way that could introduce the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-93",
+      "id": "GHSA-8qq5-rm4j-mr97",
+      "rank": 93,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "667b815aeef80a7a70d1f7bb4b1f9a49c5c13ea42c1470939143e11dcac40f8e",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected component is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application may be vulnerable to the arbitrary file overwrite and symlink poisoning vulnerability in the tar package, but it does not use the package directly. This means that the vulnerability may not be exploitable in this specific application.",
+        "action": "Review the application's dependency chain to ensure that the tar package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-94",
+      "id": "GHSA-3jxr-9vmj-r5cp",
+      "rank": 94,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "8bbc85aa324c6208531d8f15d546703f6b9080a7978585986e6413f2af4102fe",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the brace-expansion package directly, but it is an indirect dependency through another package (minimatch).",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure the application is not indirectly using the vulnerable package."
+      }
+    },
+    {
+      "bom-ref": "vuln-95",
+      "id": "GHSA-3jxr-9vmj-r5cp",
+      "rank": 95,
+      "component": {
+        "name": "brace-expansion",
+        "version": "1.1.11",
+        "purl": "pkg:npm/brace-expansion@1.1.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "forever -> forever-monitor -> minimatch -> brace-expansion",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "8bbc85aa324c6208531d8f15d546703f6b9080a7978585986e6413f2af4102fe",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the brace-expansion package directly, but it is an indirect dependency through another package (minimatch).",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure the application is not indirectly using the vulnerable package."
+      }
+    },
+    {
+      "bom-ref": "vuln-96",
+      "id": "GHSA-gvwx-54wh-qm9j",
+      "rank": 96,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "f223f5a30c1945066b100638aba1f224aa581a4d85c55470df9c54ca748334f5",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and it is an indirect dependency, so the code that uses the package is not present in the application's code.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the application's dependencies to ensure all indirect dependencies are up-to-date."
+      }
+    },
+    {
+      "bom-ref": "vuln-97",
+      "id": "GHSA-83g3-92jg-28cx",
+      "rank": 97,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "b5260786d363ac47b29ff7f56f7ceb08f24e922c4123e4e88a67fe673454ff4c",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected component is an indirect dependency. The code that uses the tar package is not present in the application's code.",
+        "explanation": "The application does not directly import the tar package, which means it does not have direct access to the vulnerable code. However, if another package it uses is vulnerable, it could potentially be affected.",
+        "action": "Review the application's dependency chain to ensure that no other packages are vulnerable."
+      }
+    },
+    {
+      "bom-ref": "vuln-98",
+      "id": "GHSA-9ppj-qmqm-q256",
+      "rank": 98,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "574d3165dbfc526c3b5503d42c873bf0c7748d46a323c72ab3c11272d5032224",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected component is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application does not directly import the tar package, so it is unlikely to be affected by the vulnerability. However, if another package it uses is affected, it could potentially be exploited.",
+        "action": "Verify the dependencies of the application to ensure no other packages are affected by the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-99",
+      "id": "GHSA-r6q2-hw4h-h46w",
+      "rank": 99,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "085775f017b17750483a2651636e54dfeba5b02df15979b482d83bf1bda3d1e3",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected component is an indirect dependency. The code that uses the tar package is not present in the application's code.",
+        "explanation": "The application is not directly using the tar package, so it is not vulnerable to the race condition described in the enriched finding.",
+        "action": "Review the application's dependency chain to ensure that the tar package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-100",
+      "id": "GHSA-jqcg-44mw-7w3h",
+      "rank": 100,
+      "component": {
+        "name": "proxy-addr",
+        "version": "2.0.4",
+        "purl": "pkg:npm/proxy-addr@2.0.4",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "express -> proxy-addr",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "abe64ff26de7dc06f262e02c3771f6f9d503dca6f429ea134e38fff55fe62a44",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the proxy-addr package directly, and the affected version is 2.0.4, which is not the same as the version used by the application (2.0.4).",
+        "explanation": "The application is not using the vulnerable version of the proxy-addr package, so it is not affected by the IP spoofing vulnerability.",
+        "action": "Check the package version in the package-lock.json file to ensure it matches the version used by the application."
+      }
+    },
+    {
+      "bom-ref": "vuln-101",
+      "id": "GHSA-76c9-3jph-rj3q",
+      "rank": 101,
+      "component": {
+        "name": "on-headers",
+        "version": "1.0.1",
+        "purl": "pkg:npm/on-headers@1.0.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "express-session -> on-headers",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "09b0263a90ccc5a4a713fe4cc7afcc6570f636ce3b94094101b05ded75e63f9c",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the on-headers package directly, but it is an indirect dependency through express-session. The vulnerable code is not present in the application's code.",
+        "explanation": "The application is not directly using the vulnerable on-headers package, so it is not affected by the vulnerability.",
+        "action": "Check the dependency chain and ensure that the application is not indirectly using the vulnerable package."
+      }
+    },
+    {
+      "bom-ref": "vuln-102",
+      "id": "GHSA-vmf3-w455-68vh",
+      "rank": 102,
+      "component": {
+        "name": "tar",
+        "version": "4.4.8",
+        "purl": "pkg:npm/tar@4.4.8",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "485391d634757fc39e34d7a917705353efbae95b92817ba15e03142aaeac09f7",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, and the affected component is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application is not directly using the tar package, so it is not vulnerable to the known issue.",
+        "action": "Review the application's dependencies to ensure all indirect dependencies are up-to-date."
+      }
+    },
+    {
+      "bom-ref": "vuln-103",
+      "id": "GHSA-xv2f-5jw4-v95m",
+      "rank": 103,
+      "component": {
+        "name": "fsevents",
+        "version": "1.2.9",
+        "purl": "pkg:npm/fsevents@1.2.9",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "unknown",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "58e89923f17695a0b16128e4b4c43d69664f911302b2ff7275862aad36a4d51e",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected component is an indirect dependency pulled in by another package.",
+        "explanation": "The application is not using the vulnerable package directly, so it is not affected by the malware in fsevents.",
+        "action": "Check the package that pulls in fsevents and ensure it is updated to a secure version."
+      }
+    },
+    {
+      "bom-ref": "vuln-104",
+      "id": "GHSA-mh5c-679w-hh4r",
+      "rank": 104,
+      "component": {
+        "name": "mongodb",
+        "version": "2.2.36",
+        "purl": "pkg:npm/mongodb@2.2.36",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "mongodb",
+        "imported_by_app_code": "yes, in 2 file(s): artifacts/db-reset.js, server.js"
+      },
+      "code": "--- artifacts/db-reset.js\n   ...\n   7: // NODE_ENV=production node artifacts/db-reset.js\n   8: \n   9: const { MongoClient } = require(\"mongodb\");\n  10: const { db } = require(\"../config/config\");\n  11: \n  12: const USERS_TO_INSERT = [\n   ...\n  61: \n  62: // Starting here\n  63: MongoClient.connect(db, (err, db) =>  {\n  64:     if (err) {\n  65:         console.log(\"ERROR: connect\");\n  66:         console.log(JSON.stringify(err));\n--- server.js\n   ...\n   9: const swig = require(\"swig\");\n  10: // const helmet = require(\"helmet\");\n  11: const MongoClient = require(\"mongodb\").MongoClient; // Driver for connecting to MongoDB\n  12: const http = require(\"http\");\n  13: const marked = require(\"marked\");\n  14: //const nosniff = require('dont-sniff-mimetype');\n   ...\n  28: */\n  29: \n  30: MongoClient.connect(db, (err, db) => {\n  31:     if (err) {\n  32:         console.log(\"Error: DB: connect\");\n  33:         console.log(err);\n",
+      "prompt_sha256": "bdb7bb64e9e9e8a157311c8cba6c7512d1eb93a7e026aa8f66ccb85ecbc0765b",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The vulnerable package is a direct production dependency, and its code is used in the application. However, the fixed version of the package is available, and upgrading to it would resolve the issue.",
+        "explanation": "The application uses the vulnerable package, which has a high severity rating, but the fixed version is available, and upgrading to it would prevent the denial of service vulnerability.",
+        "action": "Update the package to version 3.1.13 or higher to fix the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-105",
+      "id": "GHSA-c3m8-x3cg-qm2c",
+      "rank": 105,
+      "component": {
+        "name": "helmet-csp",
+        "version": "1.2.2",
+        "purl": "pkg:npm/helmet-csp@1.2.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "helmet -> helmet-csp",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "aea1dc61704839ce85f6451ee2b91932de007c37bfe8c05d70828f07d9826f1b",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the helmet-csp package directly, and the vulnerable code is not present in the shipped code.",
+        "explanation": "The application is not using the helmet-csp package directly, so it is not vulnerable to the configuration override issue in helmet-csp.",
+        "action": "Review the dependency chain to ensure that the helmet-csp package is not being used indirectly by another package."
+      }
+    }
+  ]
+}

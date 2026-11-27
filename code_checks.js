@@ -1,0 +1,565 @@
+// Step 3b - the code checks, one per library per repo (74 checks for the 234 findings).
+// Same library in the same repo = same code, so one check covers all its findings.
+// For each check: the 4 questions (same as the LLM prompt), the commands that show the evidence,
+// the state for its findings, and the reason (file:line). review_by_library.js shows each check,
+// RUNS the commands on my laptop (red grep lines), and I agree or change it.
+//
+// Q1  Is the library used when the app runs? (by the app's own code, or by a library the app runs)
+// Q2  Is the dangerous part of THIS vulnerability used?
+// Q3  Can an attacker's input reach it?
+// Q4  Does it need a special setting / environment, and is that there?
+//
+// Commands run from the project folder (~/fyp-sbom-js). "node whoneeds.js <repo> <library>" reads the
+// repo's package-lock.json and prints which package needs each copy of the library.
+
+const R = repo => `repos/${repo}`;
+const TS = "--include=*.ts --include=*.js --exclude-dir=node_modules --exclude-dir=frontend --exclude-dir=test --exclude-dir=build";
+const JS = "--include=*.js --include=*.html --include=*.ejs --exclude-dir=node_modules --exclude-dir=test --exclude-dir=cypress --exclude-dir=vendor --exclude-dir=public --exclude-dir=assets";
+const inc = repo => (repo === "juice-shop" ? TS : JS);
+const g = (repo, pattern, where = "") => `grep -rn --color=always -E "${pattern}" ${where || R(repo)} ${inc(repo)}`;
+const notImported = (repo, pkg) => `${g(repo, `require\\(['\\"]${pkg}['\\"]|from ['\\"]${pkg}['\\"]`)} || echo "  (no output = the app's own code never loads ${pkg})"`;
+const who = (repo, pkg) => `node whoneeds.js ${repo} ${pkg}`;
+
+const INSTALL_ONLY = "Only runs while npm installs a native add-on (it unpacks the downloaded binary). It never runs while the web app is running, and the app never opens tar files.";
+const FOREVER = "'forever' is a command-line tool that keeps a server running. NodeGoat's start command is 'node server.js' (package.json), and the app's code never loads forever, so nothing under it runs inside the web app.";
+
+module.exports = [
+// ============================== JUICE SHOP ==============================
+{ id: "C1", repo: "juice-shop", package: "lodash",
+  q1: "Yes, but only inside sanitize-html. This old copy (2.4.2) is needed only by sanitize-html 1.4.2; the app's own lodash is 4.18.1.",
+  q2: "No. sanitize-html 1.4.2 only calls _.contains, _.defaults, _.each, _.filter and _.has (checked in its source). The dangerous ones (template, defaultsDeep, merge, zipObjectDeep, unset, omit, pullAt) are never called.",
+  q3: "-", q4: "-",
+  commands: [who("juice-shop", "lodash"), notImported("juice-shop", "lodash")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "Only sanitize-html 1.4.2 uses lodash 2.4.2 and it never calls the vulnerable functions (template, defaultsDeep, merge, zipObjectDeep, unset/omit/pullAt). The app's own code does not load lodash." },
+
+{ id: "C2", repo: "juice-shop", package: "moment",
+  q1: "Yes, but only inside jsonwebtoken 0.1.0 (used by express-jwt).",
+  q2: "No. jsonwebtoken 0.1.0 only calls moment() to get the current time (for iat/exp). The vulnerable parts are moment.locale(name), duration and parsing a long user string.",
+  q3: "No user text is ever given to moment.", q4: "-",
+  commands: [who("juice-shop", "moment"), notImported("juice-shop", "moment")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "moment 2.0.0 is only used by jsonwebtoken 0.1.0, which calls moment() for the current time only. locale(), duration() and parsing of user text are never called; the app does not load moment." },
+
+{ id: "C3", repo: "juice-shop", package: "jsonwebtoken",
+  q1: "Yes. Two copies: 0.4.0 (the app, lib/insecurity.ts and routes/verify.ts) and 0.1.0 (inside express-jwt, which protects the API).",
+  q2: "jwt.verify is called with NO 'algorithms' option (routes/verify.ts:125) and express-jwt is set up with only { secret: publicKey } (lib/insecurity.ts:52).",
+  q3: "Yes. The token comes from the user's Authorization header / cookie on every protected route (server.ts:384-391).",
+  q4: "Depends on the vulnerability: see each finding.",
+  commands: [g("juice-shop", "jwt\\.verify|expressJwt\\(|jwt\\.sign", "repos/juice-shop/lib/insecurity.ts repos/juice-shop/routes/verify.ts"),
+             g("juice-shop", "isAuthorized\\(\\)", "repos/juice-shop/server.ts") + " | head -5"],
+  state: "exploitable", justification: "",
+  reason: "See each finding.",
+  per_finding: {
+    "GHSA-c7hr-j4mj-j2w6": { state: "exploitable", justification: "", reason: "Versions <= 4.2.1 let the token choose its own algorithm. Juice Shop verifies without fixing the algorithm (insecurity.ts:52 express-jwt { secret: publicKey }, verify.ts:125 jwt.verify with no algorithms), so an attacker can send a token signed with HS256 using the public key, or 'none', and be accepted (Juice Shop's forged/unsigned JWT challenges)." },
+    "GHSA-hjrf-2m68-5959": { state: "not_affected", justification: "requires_configuration", reason: "Needs a key retrieval FUNCTION passed as secretOrPublicKey. Juice Shop passes a fixed public key string (insecurity.ts:52, verify.ts:125), so this exact condition is not met. (The algorithm-switch attack itself is real - see GHSA-c7hr.)" },
+    "GHSA-qwph-4952-7xr6": { state: "not_affected", justification: "requires_configuration", reason: "Needs a falsy (empty/null) secret in jwt.verify(). Juice Shop always passes security.publicKey (verify.ts:125) and express-jwt gets publicKey (insecurity.ts:52), so the secret is never empty." },
+    "GHSA-8cf7-32gw-wr33": { state: "not_affected", justification: "requires_configuration", reason: "Needs a legacy key type (e.g. a DSA key used with RS256). Juice Shop signs with RS256 and an RSA key (insecurity.ts:54), which is an allowed combination." } } },
+
+{ id: "C4", repo: "juice-shop", package: "got",
+  q1: "Yes, inside 'download' (lib/utils.ts:116), which runs at start-up to fetch product images from URLs in the config files.",
+  q2: "The redirect-to-UNIX-socket bug happens when the remote server sends a redirect.",
+  q3: "No. The URLs come from the config / data files (data/datacreator.ts:346, 390), not from a user's request.",
+  q4: "An attacker would have to control the remote image server named in the config.",
+  commands: [who("juice-shop", "got"), g("juice-shop", "downloadToFile|download\\(", "repos/juice-shop/lib repos/juice-shop/data")],
+  state: "not_affected", justification: "requires_environment",
+  reason: "got is only used by download() at start-up (lib/utils.ts:116) for image URLs taken from the config/data files. A user's request never reaches it; the attack needs control of that remote server." },
+
+{ id: "C5", repo: "juice-shop", package: "sanitize-html",
+  q1: "Yes. lib/insecurity.ts:58 sanitizeHtml = sanitizeHtmlLib(html) with the DEFAULT options; lib/challengeUtils.ts:65.",
+  q2: "Yes. It is used on user text: feedback comments (models/feedback.ts:44), usernames and emails (models/user.ts:51, 65), product descriptions (models/product.ts:59).",
+  q3: "Yes. Anyone can POST feedback (server.ts:388 'POST allowed ... without being logged in'). With the challenges switched on (the default) feedback.ts:44 sanitises only ONCE.",
+  q4: "Several advisories need a non-default option (iframe hostnames, textarea, transformTags, meta, style). Juice Shop uses the defaults, so those are not met.",
+  commands: [g("juice-shop", "sanitizeHtml\\(|sanitizeSecure\\(|sanitizeHtmlLib\\(", "repos/juice-shop/models repos/juice-shop/lib/insecurity.ts repos/juice-shop/routes")],
+  state: "not_affected", justification: "requires_configuration",
+  reason: "See each finding.",
+  per_finding: {
+    "GHSA-3j7m-hmh3-9jmp": { state: "exploitable", justification: "", reason: "sanitize-html 1.4.2 does not sanitise recursively. User feedback goes through security.sanitizeHtml() only once (models/feedback.ts:44, the default with challenges on), so nested markup like <<script>...> survives -> stored XSS (Juice Shop's persisted XSS challenge)." },
+    "GHSA-cgfm-xwp7-2cvr": { state: "exploitable", justification: "", reason: "ReDoS in the HTML comment removal. Attacker-controlled feedback text reaches sanitizeHtml() with default options (models/feedback.ts:44, lib/insecurity.ts:58); no length limit before it." },
+    "GHSA-x3q4-9hxx-gx8m": { state: "in_triage", justification: "", reason: "The advisory describes the nonTextTags code of sanitize-html 2.x. User text does reach sanitizeHtml(), but whether the old 1.4.2 code has the same implied-close behaviour cannot be confirmed from the app's code." },
+    "GHSA-rjqq-98f6-6j3r": { state: "not_affected", justification: "requires_configuration", reason: "Needs the allowedIframeHostnames option. Juice Shop calls sanitizeHtmlLib(html) with default options (lib/insecurity.ts:58)." },
+    "GHSA-mjxr-4v3x-q3m4": { state: "not_affected", justification: "requires_configuration", reason: "Needs allowedIframeHostnames + allowIframeRelativeUrls. Juice Shop uses the default options (lib/insecurity.ts:58)." },
+    "GHSA-xc6g-ggrc-qq4r": { state: "not_affected", justification: "requires_configuration", reason: "Needs allowedTags to include a non-text tag (script, style, textarea). The default allowedTags do not; Juice Shop uses the defaults (lib/insecurity.ts:58)." },
+    "GHSA-rm97-x556-q36h": { state: "not_affected", justification: "requires_configuration", reason: "Needs the style attribute to be allowed. The defaults used by Juice Shop (lib/insecurity.ts:58) do not allow it." },
+    "GHSA-jxwj-j7wr-gfrw": { state: "not_affected", justification: "requires_configuration", reason: "Needs textarea or xmp in allowedTags. Not in the defaults used by Juice Shop (lib/insecurity.ts:58)." },
+    "GHSA-qhxp-v273-g94h": { state: "not_affected", justification: "requires_configuration", reason: "Needs the transformTags option. Juice Shop never sets it (lib/insecurity.ts:58)." },
+    "GHSA-cv27-6wvh-8x7j": { state: "not_affected", justification: "requires_configuration", reason: "Needs meta tags with http-equiv/content to be allowed. Not in the defaults used by Juice Shop (lib/insecurity.ts:58)." } } },
+
+{ id: "C6", repo: "juice-shop", package: "http-cache-semantics",
+  q1: "Yes, inside got -> cacheable-request (the start-up downloads).",
+  q2: "The ReDoS reads the remote server's cache headers.", q3: "No. Only the start-up image downloads use it; their URLs come from config.",
+  q4: "Needs control of that remote server. GHSA-ch52 has been WITHDRAWN by GitHub (not a real vulnerability).",
+  commands: [who("juice-shop", "http-cache-semantics")],
+  state: "not_affected", justification: "requires_environment",
+  reason: "Only used by got for the start-up downloads (lib/utils.ts:116) from config URLs; the headers it parses come from that remote server, not from a user.",
+  per_finding: { "GHSA-ch52-4w7c-c8xp": { state: "not_affected", justification: "code_not_reachable", reason: "GitHub has withdrawn this advisory (it is not a real vulnerability). Also only used for start-up downloads (lib/utils.ts:116)." } } },
+
+{ id: "C7", repo: "juice-shop", package: "express-jwt",
+  q1: "Yes. lib/insecurity.ts:52-53 expressJwt(...) protects many API routes.", q2: "Yes, set up without 'algorithms'.",
+  q3: "Yes, tokens come from users.", q4: "The advisory needs jwks-rsa (keys fetched from a key server) as the secret. Juice Shop uses a fixed public key.",
+  commands: [g("juice-shop", "expressJwt|jwks", "repos/juice-shop/lib/insecurity.ts"), notImported("juice-shop", "jwks-rsa")],
+  state: "not_affected", justification: "requires_dependency",
+  reason: "The advisory applies only when algorithms is missing AND jwks-rsa is used as the secret. Juice Shop passes a fixed publicKey (insecurity.ts:52) and does not use jwks-rsa. (The algorithm switch is still exploitable through jsonwebtoken - see C3.)" },
+
+{ id: "C8", repo: "juice-shop", package: "notevil",
+  q1: "Yes. routes/b2bOrder.ts:9 imports eval as safeEval.", q2: "Yes. safeEval(orderLinesData) runs at b2bOrder.ts:23.",
+  q3: "Yes. orderLinesData comes from the request body (b2bOrder.ts:19 body.orderLinesData), route /b2b/v2/orders.", q4: "Runs when the RCE challenges are enabled (the default).",
+  commands: [g("juice-shop", "safeEval|orderLinesData", "repos/juice-shop/routes/b2bOrder.ts")],
+  state: "exploitable", justification: "",
+  reason: "routes/b2bOrder.ts:23 runs safeEval(orderLinesData) on body.orderLinesData from the user. notevil's sandbox can be escaped (prototype pollution / code in the main context)." },
+
+{ id: "C9", repo: "juice-shop", package: "decompress",
+  q1: "It is loaded by 'download', but...", q2: "No. download() only calls decompress when the option { extract: true } is given (download/index.js). Juice Shop passes only { agent } (lib/utils.ts:116).",
+  q3: "-", q4: "-",
+  commands: [who("juice-shop", "decompress"), g("juice-shop", "downloadData\\(|extract", "repos/juice-shop/lib/utils.ts")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "decompress is only called by download() when extract:true is set. lib/utils.ts:116 calls download(url, { agent: proxyAgent }) without extract, so no archive is ever unpacked." },
+
+{ id: "C10", repo: "juice-shop", package: "tar",
+  q1: "Only during install. tar 6.2.1 is needed by sqlite3 / node-gyp / cacache to build or download the native sqlite3 binary.",
+  q2: "No. " + INSTALL_ONLY, q3: "-", q4: "-",
+  commands: [who("juice-shop", "tar"), notImported("juice-shop", "tar")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "tar is only used at install time (sqlite3 / node-gyp). The running app never loads tar or extracts tar files." },
+
+{ id: "C11", repo: "juice-shop", package: "crypto-js",
+  q1: "Yes, inside pdfkit (order confirmation PDFs, routes/order.ts:43).",
+  q2: "pdfkit uses crypto-js only to ENCRYPT / password-protect a PDF.", q3: "-",
+  q4: "Needs PDF encryption options (userPassword / ownerPassword). routes/order.ts:43 creates new PDFDocument() with no options.",
+  commands: [who("juice-shop", "crypto-js"), g("juice-shop", "PDFDocument\\(", "repos/juice-shop/routes")],
+  state: "not_affected", justification: "requires_configuration",
+  reason: "crypto-js is only used by pdfkit for PDF encryption. Juice Shop creates PDFs with new PDFDocument() and no password/encryption options (routes/order.ts:43)." },
+
+{ id: "C12", repo: "juice-shop", package: "minimatch",
+  q1: "Yes, inside 'replace', which runs at start-up to customise the app (lib/startup/customizeApplication.ts:10).",
+  q2: "The ReDoS needs a crafted glob PATTERN.", q3: "No. The patterns are file paths written in the code, not user input.", q4: "-",
+  commands: [who("juice-shop", "minimatch"), g("juice-shop", "from 'replace'|replace\\(\\{", "repos/juice-shop/lib/startup repos/juice-shop/data")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "minimatch 3.0.5 is only used by 'replace' at start-up with file patterns written in the code; no user input reaches a glob pattern." },
+
+{ id: "C13", repo: "juice-shop", package: "decode-uri-component",
+  q1: "Yes, deep inside got (normalize-url -> query-string), for the start-up downloads.", q2: "It decodes the download URL.",
+  q3: "No. The URLs come from config files.", q4: "Needs control of the config / remote URL.",
+  commands: [who("juice-shop", "decode-uri-component")],
+  state: "not_affected", justification: "requires_environment",
+  reason: "Only used inside got for the start-up downloads (lib/utils.ts:116); the URLs come from config files, not from users." },
+
+{ id: "C14", repo: "juice-shop", package: "basic-ftp",
+  q1: "Only inside proxy-agent -> pac-proxy-agent -> get-uri.", q2: "Client.list() runs only when a PAC proxy file is fetched over ftp://.",
+  q3: "No.", q4: "Needs a PAC proxy set in the server's environment variables, served from an FTP server the attacker controls.",
+  commands: [who("juice-shop", "basic-ftp"), g("juice-shop", "ProxyAgent", "repos/juice-shop/lib/utils.ts")],
+  state: "not_affected", justification: "requires_configuration",
+  reason: "basic-ftp is only reached when proxy-agent loads a PAC file over ftp://, which needs proxy environment settings Juice Shop does not have; the FTP listing would come from that server, not a user." },
+
+{ id: "C15", repo: "juice-shop", package: "uuid",
+  q1: "Yes, inside sequelize.", q2: "No. The bug is in v3/v5/v6 when a 'buf' argument is passed. sequelize uses v1/v4 without buf.", q3: "-", q4: "-",
+  commands: [who("juice-shop", "uuid"), notImported("juice-shop", "uuid")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "Only sequelize uses uuid 8.3.2, for v1/v4 ids without a buffer argument; v3/v5/v6 with buf are never called." },
+
+{ id: "C16", repo: "juice-shop", package: "file-type",
+  q1: "Yes. routes/profileImageFileUpload.ts:23 fileType.fromBuffer(buffer).", q2: "Yes. fromBuffer() runs the ASF parser on the bytes.",
+  q3: "Yes. The buffer is the user's uploaded profile image (req.file, server.ts:338 /profile/image/file).", q4: "None needed.",
+  commands: [g("juice-shop", "fromBuffer|req\\.file", "repos/juice-shop/routes/profileImageFileUpload.ts")],
+  state: "exploitable", justification: "",
+  reason: "profileImageFileUpload.ts:23 runs fileType.fromBuffer() on the uploaded file (req.file). A crafted 55-byte ASF file makes the parser loop forever and freezes the server (DoS)." },
+
+{ id: "C17", repo: "juice-shop", package: "jws",
+  q1: "Yes. lib/insecurity.ts:55-56 jws.verify / jws.decode, routes/verify.ts:119 (also inside jsonwebtoken).",
+  q2: "jws.verify(token, publicKey) is called without fixing the algorithm.", q3: "Yes, the token comes from the user.", q4: "See each finding.",
+  commands: [g("juice-shop", "jws\\.(verify|decode|createVerify)", "repos/juice-shop/lib repos/juice-shop/routes")],
+  state: "exploitable", justification: "", reason: "See each finding.",
+  per_finding: {
+    "GHSA-gjcw-v447-2w7q": { state: "exploitable", justification: "", reason: "jws < 3.0.0 lets the token's header choose the algorithm. lib/insecurity.ts:55 verify = jws.verify(token, publicKey) with a user token, so a token signed with HS256 using the public key (or 'none') passes." },
+    "GHSA-869p-cjfg-cm3x": { state: "not_affected", justification: "code_not_reachable", reason: "Needs jws.createVerify() for HMAC with a secret looked up from the token's own data. Juice Shop only calls jws.verify and jws.decode (insecurity.ts:55-56, verify.ts:119)." } } },
+
+{ id: "C18", repo: "juice-shop", package: "@tootallnate/once",
+  q1: "Only inside proxy-agent -> http-proxy-agent.", q2: "Used only when requests go through an HTTP proxy.", q3: "No.",
+  q4: "Needs an HTTP proxy configured in the server's environment.",
+  commands: [who("juice-shop", "@tootallnate/once")],
+  state: "not_affected", justification: "requires_configuration",
+  reason: "Only used by http-proxy-agent when an HTTP proxy is set in the environment for the start-up downloads; no user request reaches it." },
+
+{ id: "C19", repo: "juice-shop", package: "marsdb",
+  q1: "Yes. data/mongodb.ts:9-10 MarsDB collections (reviews, orders).", q2: "Yes. $where selectors are used, and MarsDB turns them into a Function.",
+  q3: "Yes. routes/showProductReviews.ts:36 { $where: 'this.product == ' + id } and routes/trackOrder.ts:18 with the id from the URL.", q4: "None.",
+  commands: [g("juice-shop", "[$]where", "repos/juice-shop/routes")],
+  state: "exploitable", justification: "",
+  reason: "User-controlled ids are put into $where strings (showProductReviews.ts:36, trackOrder.ts:18 /rest/track-order/:id). MarsDB's DocumentMatcher passes $where to a Function constructor, so the attacker's text runs as code." },
+
+{ id: "C20", repo: "juice-shop", package: "base64url",
+  q1: "Yes, inside jws / jwa.", q2: "No. The out-of-bounds read happens when a NUMBER is passed to encode(). jws passes strings.", q3: "-", q4: "-",
+  commands: [who("juice-shop", "base64url"), notImported("juice-shop", "base64url")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "Only jws/jwa use base64url, always with strings or buffers; the bug needs a number passed to encode(). The app never calls base64url." },
+
+{ id: "C21", repo: "juice-shop", package: "sprintf-js",
+  q1: "Yes (i18n, argparse).", q2: "-", q3: "-", q4: "GitHub has WITHDRAWN this advisory: it is not a real vulnerability.",
+  commands: [who("juice-shop", "sprintf-js")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "GitHub withdrew GHSA-hp3w-g68c-fv3c (not a real vulnerability). i18n formats translation strings written by the developers, not user-supplied precision values." },
+
+// ============================== NODEGOAT ==============================
+{ id: "C22", repo: "nodegoat", package: "y18n",
+  q1: "No. Only forever -> nconf -> yargs uses it.", q2: "-", q3: "-", q4: "-",
+  commands: [who("nodegoat", "y18n"), notImported("nodegoat", "forever")],
+  state: "not_affected", justification: "code_not_reachable", reason: "Only pulled in by forever (via nconf/yargs). " + FOREVER },
+
+{ id: "C23", repo: "nodegoat", package: "decode-uri-component",
+  q1: "No. Only forever -> forever-monitor -> chokidar -> ... -> source-map-resolve.", q2: "-", q3: "-", q4: "-",
+  commands: [who("nodegoat", "decode-uri-component"), notImported("nodegoat", "forever")],
+  state: "not_affected", justification: "code_not_reachable", reason: "Only pulled in by forever's file watcher (chokidar/snapdragon). " + FOREVER },
+
+{ id: "C24", repo: "nodegoat", package: "qs",
+  q1: "Yes. Express uses qs 6.5.2 to read every URL query string (req.query) - the app never requires qs itself, but Express runs it on every request.",
+  q2: "Yes, qs.parse runs on each request's ?query.", q3: "Yes, anyone can send any query string.", q4: "See each finding.",
+  commands: [who("nodegoat", "qs"), g("nodegoat", "req\\.query", "repos/nodegoat/app/routes")],
+  state: "exploitable", justification: "", reason: "See each finding.",
+  per_finding: {
+    "GHSA-hrpp-h998-j3pp": { state: "exploitable", justification: "", reason: "Express parses every query string with qs 6.5.2 (default 'extended' query parser). A query with __proto__ keys can hang the Node process; any URL, e.g. /learn?url=... (app/routes/index.js:72) or any page." },
+    "GHSA-6rw7-vpxm-498p": { state: "exploitable", justification: "", reason: "arrayLimit bypass with bracket notation: Express runs qs.parse on every request's query string, so a crafted ?a[]=... uses up memory (DoS)." },
+    "GHSA-4mjr-xmp4-gh2g": { state: "not_affected", justification: "requires_configuration", reason: "Needs qs.parse with plainObjects/allowPrototypes and then qs.stringify of the result. Express uses neither option and NodeGoat never calls qs.stringify." } } },
+
+{ id: "C25", repo: "nodegoat", package: "tar",
+  q1: "Only during install (node-pre-gyp, to download the fsevents binary).", q2: "No. " + INSTALL_ONLY, q3: "-", q4: "-",
+  commands: [who("nodegoat", "tar"), notImported("nodegoat", "tar")],
+  state: "not_affected", justification: "code_not_reachable", reason: "tar 4.4.8 is only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files." },
+
+{ id: "C26", repo: "nodegoat", package: "minimist",
+  q1: "Only inside command-line helpers (mkdirp, optimist, rc, prettyjson - mostly under forever).",
+  q2: "minimist only parses the program's command-line arguments (process.argv).", q3: "No. Web users cannot set the server's command-line arguments.", q4: "-",
+  commands: [who("nodegoat", "minimist"), notImported("nodegoat", "minimist")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "minimist only parses command-line arguments of helper tools; the web app never passes request data to it and does not load it." },
+
+{ id: "C27", repo: "nodegoat", package: "underscore",
+  q1: "Loaded, but not used: config/config.js:1 const _ = require('underscore') and then no _ function is called.",
+  q2: "No. _.template, _.flatten and _.isEqual are never called.", q3: "-", q4: "-",
+  commands: [g("nodegoat", "underscore|_\\.[a-zA-Z]+\\(", "repos/nodegoat/config repos/nodegoat/app repos/nodegoat/server.js")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "config/config.js:1 requires underscore but never calls any _ function; template / flatten / isEqual are not used anywhere in the app." },
+
+{ id: "C28", repo: "nodegoat", package: "ini",
+  q1: "Only inside forever -> nconf and rc.", q2: "ini.parse reads local config files.", q3: "No user input.", q4: "-",
+  commands: [who("nodegoat", "ini"), notImported("nodegoat", "ini")],
+  state: "not_affected", justification: "code_not_reachable", reason: "Only used by nconf (forever) and rc to read local .ini files; no request data reaches ini.parse. " + FOREVER },
+
+{ id: "C29", repo: "nodegoat", package: "mixin-deep",
+  q1: "No. Only forever's file watcher (chokidar -> braces -> snapdragon -> base).", q2: "-", q3: "-", q4: "-",
+  commands: [who("nodegoat", "mixin-deep")],
+  state: "not_affected", justification: "code_not_reachable", reason: "Only pulled in by forever-monitor's file watcher. " + FOREVER },
+
+{ id: "C30", repo: "nodegoat", package: "marked",
+  q1: "Yes. server.js:126-129 marked.setOptions({ sanitize: true }); app.locals.marked = marked.",
+  q2: "Yes. app/views/memos.html:31 {{ marked(doc.memo) }} renders every memo through marked.",
+  q3: "Yes. Memos are typed by users: app/routes/memos.js:13 memosDAO.insert(req.body.memo) (POST /memos).",
+  q4: "sanitize:true is on, but GHSA-7px7 (data: URIs) and GHSA-vfvf (HTML entities) BYPASS sanitize; the ReDoS bugs need no setting.",
+  commands: [g("nodegoat", "marked", "repos/nodegoat/server.js repos/nodegoat/app/views/memos.html"), g("nodegoat", "req\\.body\\.memo", "repos/nodegoat/app/routes/memos.js")],
+  state: "exploitable", justification: "",
+  reason: "User memos (memos.js:13 req.body.memo) are rendered with marked 0.3.5 (memos.html:31). The sanitize:true option (server.js:126) is bypassed by data: URIs / HTML entities (XSS), and long crafted text triggers the ReDoS bugs." },
+
+{ id: "C31", repo: "nodegoat", package: "debug",
+  q1: "Yes, inside body-parser / express / needle (copies 2.2.0 and 4.1.1).", q2: "The ReDoS is in debug's output formatting.",
+  q3: "No user text is passed to debug by the app.", q4: "Needs debug output switched on with the DEBUG environment variable - it is not set.",
+  commands: [who("nodegoat", "debug"), g("nodegoat", "DEBUG", "repos/nodegoat/package.json repos/nodegoat/server.js repos/nodegoat/config") + " || echo '  (no output = DEBUG is never set)'"],
+  state: "not_affected", justification: "requires_configuration",
+  reason: "debug only formats messages when the DEBUG environment variable is set, which NodeGoat does not do (package.json start script, config/), and the app never logs user text through debug." },
+
+{ id: "C32", repo: "nodegoat", package: "semver",
+  q1: "Only inside node-pre-gyp / mongodb's require_optional / dev tools.", q2: "semver compares version strings written in packages.", q3: "No user input.", q4: "-",
+  commands: [who("nodegoat", "semver"), notImported("nodegoat", "semver")],
+  state: "not_affected", justification: "code_not_reachable", reason: "semver is only used by install / loader tools on fixed version strings; no request data reaches it." },
+
+{ id: "C33", repo: "nodegoat", package: "set-value",
+  q1: "No. Only forever's file watcher (snapdragon -> base -> cache-base / union-value).", q2: "-", q3: "-", q4: "-",
+  commands: [who("nodegoat", "set-value")],
+  state: "not_affected", justification: "code_not_reachable", reason: "Only pulled in by forever-monitor's file watcher. " + FOREVER },
+
+{ id: "C34", repo: "nodegoat", package: "uglify-js",
+  q1: "Inside swig, but only for swig's command-line compiler (swig/bin/swig.js), not for rendering pages.", q2: "No. parse() is never called when the app renders a page.", q3: "-", q4: "-",
+  commands: [who("nodegoat", "uglify-js"), notImported("nodegoat", "uglify-js")],
+  state: "not_affected", justification: "code_not_reachable", reason: "swig uses uglify-js only in its command-line tool (bin/swig.js); NodeGoat renders pages through consolidate.swig (server.js:115) which never calls uglify's parse()." },
+
+{ id: "C35", repo: "nodegoat", package: "kind-of",
+  q1: "No. Only forever's file watcher (micromatch / snapdragon helpers).", q2: "-", q3: "-", q4: "-",
+  commands: [who("nodegoat", "kind-of")],
+  state: "not_affected", justification: "code_not_reachable", reason: "Only pulled in by forever-monitor's file watcher. " + FOREVER },
+
+{ id: "C36", repo: "nodegoat", package: "minimatch",
+  q1: "Only inside forever-monitor and glob.", q2: "The ReDoS needs a crafted glob PATTERN.", q3: "No. Patterns are written in those tools' code.", q4: "-",
+  commands: [who("nodegoat", "minimatch"), notImported("nodegoat", "minimatch")],
+  state: "not_affected", justification: "code_not_reachable", reason: "minimatch is only used by forever-monitor / glob with fixed patterns; the app never passes user text as a glob pattern. " + FOREVER },
+
+{ id: "C37", repo: "nodegoat", package: "bson",
+  q1: "Yes. mongodb -> mongodb-core -> bson turns every stored document into BSON.",
+  q2: "The bugs are in how objects with an unknown _bsontype / certain JSON are serialised.",
+  q3: "Partly. bodyParser.json() is on (server.js:71), so a user can send JSON objects, and memos.js:13 inserts req.body.memo into MongoDB.",
+  q4: "Whether a crafted _bsontype changes what is stored or queried cannot be proven from the code alone.",
+  commands: [g("nodegoat", "bodyParser\\.json|insert\\(|req\\.body", "repos/nodegoat/server.js repos/nodegoat/app/routes/memos.js")],
+  state: "in_triage", justification: "",
+  reason: "User JSON objects can reach MongoDB inserts (server.js:71 bodyParser.json, memos.js:13), so bson does see attacker data, but the effect of a crafted _bsontype here is not confirmed. Needs a test." },
+
+{ id: "C38", repo: "nodegoat", package: "nconf",
+  q1: "No. Only forever (and broadway, under forever).", q2: "-", q3: "-", q4: "-",
+  commands: [who("nodegoat", "nconf"), notImported("nodegoat", "nconf")],
+  state: "not_affected", justification: "code_not_reachable", reason: "Only used by forever. " + FOREVER },
+
+{ id: "C39", repo: "nodegoat", package: "fsevents",
+  q1: "Only on macOS, as an optional add-on of chokidar (forever's file watcher).", q2: "-", q3: "-",
+  q4: "Needs macOS; it is not installed on Linux / Windows servers. The second advisory (GHSA-xv2f) is not in the frozen advisory database.",
+  commands: [who("nodegoat", "fsevents")],
+  state: "not_affected", justification: "requires_environment",
+  reason: "fsevents is an optional macOS-only add-on of forever's file watcher; it is not installed on a Linux server and the app never loads it.",
+  per_finding: { "GHSA-xv2f-5jw4-v95m": { state: "in_triage", justification: "", reason: "This advisory was not found in the frozen GitHub Advisory Database snapshot, so its exact condition cannot be checked. (fsevents is macOS-only and only under forever.)" } } },
+
+{ id: "C40", repo: "nodegoat", package: "braces",
+  q1: "No. Only forever's file watcher (chokidar, micromatch).", q2: "-", q3: "-", q4: "GHSA-vfj7 is WITHDRAWN.",
+  commands: [who("nodegoat", "braces")],
+  state: "not_affected", justification: "code_not_reachable", reason: "Only pulled in by forever-monitor's file watcher. " + FOREVER },
+
+{ id: "C41", repo: "nodegoat", package: "micromatch",
+  q1: "No. Only forever's file watcher (anymatch, readdirp).", q2: "-", q3: "-", q4: "-",
+  commands: [who("nodegoat", "micromatch")],
+  state: "not_affected", justification: "code_not_reachable", reason: "Only pulled in by forever-monitor's file watcher. " + FOREVER },
+
+{ id: "C42", repo: "nodegoat", package: "i",
+  q1: "No. Only forever -> utile.", q2: "-", q3: "-", q4: "-",
+  commands: [who("nodegoat", "i")],
+  state: "not_affected", justification: "code_not_reachable", reason: "Only used by utile, a helper of forever. " + FOREVER },
+
+{ id: "C43", repo: "nodegoat", package: "swig",
+  q1: "Yes. server.js:115 app.engine('.html', consolidate.swig) renders every page; server.js:135 swig.setDefaults.",
+  q2: "The file-read bug is in the {% include %} / {% extends %} TAGS of a template.",
+  q3: "No. The templates are fixed files in app/views; users only supply data shown in them, never template code.", q4: "-",
+  commands: [g("nodegoat", "include|extends", "repos/nodegoat/app/views") + " | head -5", g("nodegoat", "res\\.render\\(", "repos/nodegoat/app/routes") + " | head -5"],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "The include/extends tags only appear in NodeGoat's own template files (app/views); user input is passed as data, not as template text, so an attacker cannot write an include tag." },
+
+{ id: "C44", repo: "nodegoat", package: "ms",
+  q1: "Yes, inside debug 2.2.0.", q2: "No. debug calls ms(number) to print time differences; the ReDoS is in ms.parse of a string.", q3: "-", q4: "-",
+  commands: [who("nodegoat", "ms")],
+  state: "not_affected", justification: "code_not_reachable", reason: "ms 0.7.1 is only used by debug to format numbers; parse() of user strings is never called." },
+
+{ id: "C45", repo: "nodegoat", package: "path-to-regexp",
+  q1: "Yes. Express turns every route into a regex with it.", q2: "The ReDoS only happens for routes with 2+ parameters in one segment (e.g. /:a-:b).",
+  q3: "-", q4: "NodeGoat's only route parameter is /allocations/:userId (app/routes/index.js), a single parameter.",
+  commands: [g("nodegoat", "/:[a-zA-Z]+", "repos/nodegoat/app/routes")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "The slow regex is only built for routes with several parameters in one path segment. NodeGoat only has /allocations/:userId (one parameter)." },
+
+{ id: "C46", repo: "nodegoat", package: "body-parser",
+  q1: "Yes. server.js:71-74 bodyParser.json() and bodyParser.urlencoded({ extended: false }).",
+  q2: "Yes for url encoding; no 'limit' option is set.", q3: "Yes, every POST body.", q4: "See each finding.",
+  commands: [g("nodegoat", "bodyParser\\.|extended|limit", "repos/nodegoat/server.js")],
+  state: "in_triage", justification: "", reason: "See each finding.",
+  per_finding: {
+    "GHSA-qwcr-r2fm-qrc7": { state: "in_triage", justification: "", reason: "url encoding is on (server.js:72), so attacker bodies reach it. But NodeGoat uses extended:false (server.js:73), and the 1.20.3 fix limits nesting depth, which only the extended parser does - likely not affected, not proven from the advisory text." },
+    "GHSA-v422-hmwv-36x6": { state: "not_affected", justification: "requires_configuration", reason: "Needs an invalid 'limit' value (e.g. NaN) passed to body-parser. NodeGoat sets no limit option (server.js:71-74)." } } },
+
+{ id: "C47", repo: "nodegoat", package: "express",
+  q1: "Yes, the web framework (server.js:15).", q2: "Yes. res.redirect() is called.",
+  q3: "Yes. app/routes/index.js:72 return res.redirect(req.query.url) - the target comes straight from the user.", q4: "None.",
+  commands: [g("nodegoat", "redirect\\(req", "repos/nodegoat/app/routes")],
+  state: "exploitable", justification: "",
+  reason: "app/routes/index.js:72 res.redirect(req.query.url) sends users to an attacker-chosen URL (open redirect), and old Express 4.16.4 mis-encodes malformed URLs / allows script in the redirect page." },
+
+{ id: "C48", repo: "nodegoat", package: "cookie",
+  q1: "Yes, inside express / express-session / csurf.", q2: "The bug needs a cookie NAME, path or domain with bad characters.",
+  q3: "No. Cookie names/paths/domains are fixed in the session settings (server.js:78), not taken from users.", q4: "-",
+  commands: [who("nodegoat", "cookie"), g("nodegoat", "cookie|res\\.cookie\\(", "repos/nodegoat/server.js repos/nodegoat/app/routes")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "cookie.serialize only gets the fixed session cookie name/path from server.js:78; the app never builds a cookie name, path or domain from user input." },
+
+{ id: "C49", repo: "nodegoat", package: "brace-expansion",
+  q1: "Only inside minimatch (forever-monitor / glob).", q2: "The DoS needs a crafted brace PATTERN.", q3: "No. Patterns are fixed in those tools.", q4: "-",
+  commands: [who("nodegoat", "brace-expansion")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "brace-expansion only expands glob patterns written in forever-monitor / glob; no user text becomes a pattern. " + FOREVER },
+
+{ id: "C50", repo: "nodegoat", package: "serve-static",
+  q1: "Yes. server.js:121 express.static(.../app/assets).", q2: "The bug is in the HTML of the folder redirect (adds a '/' to a folder URL).",
+  q3: "Partly. The URL path is the user's, but it must match a real folder in app/assets.", q4: "Exploitation also depends on browser behaviour (see the advisory).",
+  commands: [g("nodegoat", "express\\.static", "repos/nodegoat/server.js")],
+  state: "in_triage", justification: "",
+  reason: "express.static (server.js:121) is reachable by any user, but the redirect only happens for real folder names, so it is unclear whether attacker script can be injected. Needs a test." },
+
+{ id: "C51", repo: "nodegoat", package: "send",
+  q1: "Yes, used by serve-static / express.static (server.js:121).", q2: "Same folder-redirect HTML as serve-static.",
+  q3: "Partly, only for real folder paths.", q4: "Depends on browser behaviour.",
+  commands: [who("nodegoat", "send"), g("nodegoat", "express\\.static", "repos/nodegoat/server.js")],
+  state: "in_triage", justification: "",
+  reason: "Same as serve-static: reachable through express.static (server.js:121) but only for real folder paths; injection not confirmed. Needs a test." },
+
+{ id: "C52", repo: "nodegoat", package: "proxy-addr",
+  q1: "Yes, inside Express (used for req.ip / req.ips).", q2: "The bug is in the 'trust proxy' subnet check.", q3: "-",
+  q4: "Needs app.set('trust proxy', ...) - NodeGoat never sets it.",
+  commands: [g("nodegoat", "trust proxy", "repos/nodegoat/server.js repos/nodegoat/app") + " || echo \"  (no output = 'trust proxy' is not set)\""],
+  state: "not_affected", justification: "requires_configuration",
+  reason: "IP spoofing only matters when 'trust proxy' is configured; NodeGoat never sets it (no 'trust proxy' in server.js or app/)." },
+
+{ id: "C53", repo: "nodegoat", package: "on-headers",
+  q1: "Yes, inside express-session (server.js:78).", q2: "The bug happens only when an ARRAY of headers is passed to res.writeHead().",
+  q3: "-", q4: "NodeGoat calls res.writeHead once (app/routes/research.js:18) and passes an OBJECT, which is the advisory's own workaround.",
+  commands: [g("nodegoat", "writeHead", "repos/nodegoat/server.js repos/nodegoat/app") + " -A1"],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "Header manipulation only happens when an array is passed to res.writeHead(). NodeGoat's only writeHead call (research.js:18) passes an object { ... }, so the buggy path is never used." },
+
+{ id: "C54", repo: "nodegoat", package: "mongodb",
+  q1: "Yes. server.js:30 MongoClient.connect.", q2: "The crash happens with an INVALID collection name.",
+  q3: "No. Collection names are fixed in the code, e.g. app/data/memos-dao.js:13 db.collection('memos').", q4: "-",
+  commands: [g("nodegoat", "collection\\(", "repos/nodegoat/app/data")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "Every collection name is a fixed string in app/data/*-dao.js (e.g. memos-dao.js:13); a user cannot choose a collection name." },
+
+{ id: "C55", repo: "nodegoat", package: "helmet-csp",
+  q1: "No. helmet is commented out: server.js:10 // const helmet = require('helmet') and the helmet lines are inside a /* ... */ block (server.js:38-66).",
+  q2: "-", q3: "-", q4: "-",
+  commands: [g("nodegoat", "helmet", "repos/nodegoat/server.js")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "helmet (and helmet-csp) is never loaded: the require on server.js:10 is commented out and the app.use(helmet...) lines are inside a comment block." },
+
+// ============================== DVNA ==============================
+{ id: "C56", repo: "dvna", package: "node-serialize",
+  q1: "Yes. core/appHandler.js:6 var serialize = require('node-serialize').",
+  q2: "Yes. core/appHandler.js:218 serialize.unserialize(...) - the dangerous function named in the advisory.",
+  q3: "Yes. Its input is req.files.products.data, a file the user uploads (route /app/bulkproducts?legacy=true).", q4: "None.",
+  commands: [g("dvna", "node-serialize|unserialize", "repos/dvna/core")],
+  state: "exploitable", justification: "",
+  reason: "core/appHandler.js:218 passes the uploaded file (req.files.products.data) into serialize.unserialize(). A file containing a function with an IIFE '()' runs code on the server (remote code execution)." },
+
+{ id: "C57", repo: "dvna", package: "ejs",
+  q1: "Yes. server.js:5 and app.set('view engine', 'ejs') - every page.", q2: "See each finding.",
+  q3: "Render data are objects the app builds (e.g. core/appHandler.js:21, routes/app.js:23 { legacy: req.query.legacy }); the whole req.query / req.body is never passed as render options.", q4: "-",
+  commands: [g("dvna", "res\\.render\\(", "repos/dvna/core repos/dvna/routes") + " | head -8"],
+  state: "not_affected", justification: "code_not_reachable", reason: "See each finding.",
+  per_finding: {
+    "GHSA-phwq-j96m-2c2q": { state: "not_affected", justification: "code_not_reachable", reason: "Needs the attacker to control settings['view options'] in the render data. DVNA only passes its own objects with single values (e.g. routes/app.js:23 { legacy: req.query.legacy }), never the whole request object." },
+    "GHSA-ghr5-ch3p-vcr6": { state: "in_triage", justification: "", reason: "ejs 'lacks pollution protection' only matters together with a second prototype-pollution bug. DVNA has other serious bugs (e.g. mathjs eval), so this cannot be ruled out from the code alone." } } },
+
+{ id: "C58", repo: "dvna", package: "tar",
+  q1: "Only during install (node-pre-gyp / @mapbox/node-pre-gyp download the bcrypt and libxmljs binaries).", q2: "No. " + INSTALL_ONLY, q3: "-", q4: "-",
+  commands: [who("dvna", "tar"), notImported("dvna", "tar")],
+  state: "not_affected", justification: "code_not_reachable", reason: "tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files." },
+
+{ id: "C59", repo: "dvna", package: "express-fileupload",
+  q1: "Yes. server.js:17 app.use(fileUpload()) - for EVERY request, with default options.",
+  q2: "Yes, it parses every multipart upload.", q3: "Yes, anyone can send a multipart request.", q4: "See each finding.",
+  commands: [g("dvna", "fileUpload|parseNested|\\.mv\\(", "repos/dvna/server.js repos/dvna/core")],
+  state: "exploitable", justification: "", reason: "See each finding.",
+  per_finding: {
+    "GHSA-q3w9-g74q-vp5f": { state: "exploitable", justification: "", reason: "fileUpload() is global (server.js:17), so any request with a very long filename of '.' characters slows the server for up to 30 s (DoS)." },
+    "GHSA-9wcg-jrwf-8gg7": { state: "not_affected", justification: "requires_configuration", reason: "Needs the parseNested option. server.js:17 calls fileUpload() with default options (parseNested off)." },
+    "GHSA-w4m6-x6c2-j5c9": { state: "not_affected", justification: "code_not_reachable", reason: "The overwrite happens when uploaded files are saved with mv(). DVNA never saves uploads; it only reads .data in memory (core/appHandler.js:218, 235). (The advisory is also disputed by the author.)" } } },
+
+{ id: "C60", repo: "dvna", package: "mathjs",
+  q1: "Yes. core/appHandler.js requires mathjs.", q2: "Yes. core/appHandler.js:197 mathjs.eval(...).",
+  q3: "Yes. The expression is req.body.eqn from the calculator page (/app/calc).", q4: "None for code execution.",
+  commands: [g("dvna", "mathjs\\.eval|req\\.body\\.eqn", "repos/dvna/core/appHandler.js")],
+  state: "exploitable", justification: "", reason: "See each finding.",
+  per_finding: {
+    "GHSA-vx5c-87qx-cv6c": { state: "exploitable", justification: "", reason: "core/appHandler.js:197 mathjs.eval(req.body.eqn): the user's expression is evaluated by mathjs 3.10.1, whose expression parser can be escaped to run JavaScript (arbitrary code execution)." },
+    "GHSA-pv8x-p9hq-j328": { state: "exploitable", justification: "", reason: "Same path: user expression from req.body.eqn into mathjs.eval (appHandler.js:197) -> arbitrary code execution." },
+    "GHSA-x2fc-mxcx-w4mf": { state: "in_triage", justification: "", reason: "The pollution is in deepExtend, which runs on configuration updates. User expressions do reach mathjs.eval (appHandler.js:197), but whether an expression can trigger a config update is not proven from the code." } } },
+
+{ id: "C61", repo: "dvna", package: "dicer",
+  q1: "Yes, inside express-fileupload -> busboy, which parses every multipart request (server.js:17 global).",
+  q2: "Yes, the header parser runs on every multipart part.", q3: "Yes, anyone can send a multipart request.", q4: "None.",
+  commands: [who("dvna", "dicer"), g("dvna", "fileUpload\\(", "repos/dvna/server.js")],
+  state: "exploitable", justification: "",
+  reason: "fileUpload() is global (server.js:17), so busboy/dicer parse every multipart request; a malformed header crashes the Node process (DoS) without logging in." },
+
+{ id: "C62", repo: "dvna", package: "mysql2",
+  q1: "Yes. The app never requires it directly, but sequelize uses it as the MySQL driver (config/db.js dialect: 'mysql', models/index.js:10).",
+  q2: "The bugs are in how mysql2 reads the DATABASE SERVER's replies or in special options.",
+  q3: "No. Users talk to DVNA, not to MySQL; the server and the options are set by DVNA (config/db.js).",
+  q4: "Needs a malicious / hijacked MySQL server, or options DVNA does not set (timezone, compress).",
+  commands: [g("dvna", "dialect|timezone|compress|supportBigNumbers", "repos/dvna/config repos/dvna/models")],
+  state: "not_affected", justification: "requires_environment",
+  reason: "These need the attacker to control the MySQL server's replies (column names, field metadata, auth switch). DVNA connects to its own database from config/db.js.",
+  per_finding: {
+    "GHSA-4rch-2fh8-94vw": { state: "not_affected", justification: "requires_configuration", reason: "Needs an attacker-controlled 'timezone' option. config/db.js sets no timezone (only username, password, database, host, port, dialect)." },
+    "GHSA-rgwj-5xj2-c3m3": { state: "not_affected", justification: "requires_configuration", reason: "Needs compress: true on the connection. config/db.js does not set compress." } } },
+
+{ id: "C63", repo: "dvna", package: "tough-cookie",
+  q1: "Only during install: bcrypt -> node-pre-gyp -> request (downloads the bcrypt binary).", q2: "-", q3: "-", q4: "-",
+  commands: [who("dvna", "tough-cookie"), notImported("dvna", "request")],
+  state: "not_affected", justification: "code_not_reachable", reason: "Only used by 'request' inside node-pre-gyp at install time; the running app never makes requests with it." },
+
+{ id: "C64", repo: "dvna", package: "typed-function",
+  q1: "Yes, inside mathjs (every mathjs function is a typed-function).", q2: "Yes, mathjs.eval builds and calls typed functions.",
+  q3: "Yes. The user's expression req.body.eqn reaches mathjs.eval (core/appHandler.js:197).", q4: "None.",
+  commands: [who("dvna", "typed-function"), g("dvna", "mathjs\\.eval", "repos/dvna/core/appHandler.js")],
+  state: "exploitable", justification: "",
+  reason: "typed-function 0.10.5 runs function names as code; it is reached through mathjs.eval(req.body.eqn) at core/appHandler.js:197, so a crafted expression can run JavaScript." },
+
+{ id: "C65", repo: "dvna", package: "form-data",
+  q1: "Only during install: bcrypt -> node-pre-gyp -> request.", q2: "-", q3: "-", q4: "-",
+  commands: [who("dvna", "form-data"), notImported("dvna", "form-data")],
+  state: "not_affected", justification: "code_not_reachable", reason: "Only used by 'request' inside node-pre-gyp at install time; the app never sends multipart forms." },
+
+{ id: "C66", repo: "dvna", package: "validator",
+  q1: "Yes, inside sequelize (for model validation rules).", q2: "isURL / isLength only run when a model defines those validation rules.",
+  q3: "-", q4: "DVNA's models define no 'validate' rules.",
+  commands: [who("dvna", "validator"), g("dvna", "validate|isURL|isLength", "repos/dvna/models") + " || echo '  (no output = no validation rules in the models)'"],
+  state: "not_affected", justification: "code_not_reachable", reason: "sequelize only calls validator for validation rules written in the models; DVNA's models/ have none, so isURL/isLength are never run on user input." },
+
+{ id: "C67", repo: "dvna", package: "sequelize",
+  q1: "Yes. models/index.js:10 new Sequelize(...); used in core/*.js.", q2: "See each finding.",
+  q3: "Request values are strings (bodyParser.urlencoded extended:false, server.js:16), so users cannot send objects into where/attributes.",
+  q4: "-",
+  commands: [g("dvna", "sequelize\\.query|replacements|where:|attributes", "repos/dvna/core") + " | head -8", g("dvna", "extended", "repos/dvna/server.js")],
+  state: "not_affected", justification: "code_not_reachable", reason: "See each finding.",
+  per_finding: {
+    "GHSA-wrh9-cjv3-2hpw": { state: "not_affected", justification: "code_not_reachable", reason: "Needs a query that uses 'replacements' together with 'where'. DVNA never uses replacements. (Its user search at core/appHandler.js:10 IS an SQL injection, but that is DVNA's own string concatenation, not this library bug.)" },
+    "GHSA-f598-mfpv-gmfx": { state: "not_affected", justification: "code_not_reachable", reason: "Needs user input in the 'attributes' list. DVNA never builds attributes from user input (core/*.js)." },
+    "GHSA-vqfx-gj96-3w95": { state: "not_affected", justification: "code_not_reachable", reason: "Needs an invalid value (not an object) at the top of 'where'. DVNA always writes where: { ... } objects in its own code (core/authHandler.js:22, passport.js:14)." },
+    "GHSA-8c25-f3mj-v6h8": { state: "in_triage", justification: "", reason: "The advisory only says 'malicious queries' without a condition. User strings do reach where clauses (core/passport.js:14), so it cannot be ruled out from the code." },
+    "GHSA-v8fg-2rw7-q452": { state: "not_affected", justification: "requires_environment", reason: "Only affects the Oracle database dialect. DVNA uses MySQL (config/db.js dialect: 'mysql')." } } },
+
+{ id: "C68", repo: "dvna", package: "libxmljs",
+  q1: "Yes. core/appHandler.js:235 libxmljs.parseXmlString(...).", q2: "See each finding: parsing, then root(), childNodes(), text().",
+  q3: "Yes. The XML is the uploaded file req.files.products.data (/app/bulkproducts), with noent:true.", q4: "-",
+  commands: [g("dvna", "parseXmlString|childNodes|namespaces\\(|attrs\\(", "repos/dvna/core/appHandler.js")],
+  state: "not_affected", justification: "code_not_reachable", reason: "See each finding.",
+  per_finding: {
+    "GHSA-mg49-jqgw-gcj6": { state: "not_affected", justification: "code_not_reachable", reason: "Needs namespaces() to be called on the parsed XML. DVNA only calls root(), childNodes() and text() (core/appHandler.js:236-241)." },
+    "GHSA-6433-x5p4-8jc7": { state: "not_affected", justification: "code_not_reachable", reason: "Needs attrs() to be called on the parsed XML. DVNA only calls root(), childNodes() and text() (core/appHandler.js:236-241)." },
+    "GHSA-jv72-59wq-8rxm": { state: "in_triage", justification: "", reason: "A user's XML file is parsed (appHandler.js:235) and its nodes are walked, but whether entity_ref / entity_decl nodes (whose _ref crashes) appear with noent:true cannot be confirmed without a test." } } },
+
+{ id: "C69", repo: "dvna", package: "passport",
+  q1: "Yes. server.js:31-32 passport.initialize() / passport.session().", q2: "Yes. Login and logout: routes/main.js:51 passport.authenticate('login'), main.js:41 req.logout().",
+  q3: "Yes, every user logs in through it.", q4: "None.",
+  commands: [g("dvna", "passport\\.(initialize|session|authenticate)|logout", "repos/dvna/server.js repos/dvna/routes/main.js")],
+  state: "exploitable", justification: "",
+  reason: "DVNA logs users in with passport sessions (server.js:31-32, routes/main.js:51). passport 0.4.1 keeps the same session on login/logout, so a planted session id stays valid after the victim logs in (session fixation)." },
+
+{ id: "C70", repo: "dvna", package: "bcrypt",
+  q1: "Yes. core/passport.js:47, 86, core/authHandler.js:79, core/appHandler.js:153.", q2: "Yes. hashSync / compareSync on passwords.",
+  q3: "Yes. The password is the user's input, e.g. core/authHandler.js:79 bCrypt.hashSync(req.body.password, ...).", q4: "None.",
+  commands: [g("dvna", "bCrypt\\.", "repos/dvna/core")],
+  state: "exploitable", justification: "",
+  reason: "User passwords go into bCrypt.hashSync (authHandler.js:79, appHandler.js:153). bcrypt 1.0.3 truncates passwords longer than 255 bytes wrongly, so different long passwords can match the same hash." },
+
+{ id: "C71", repo: "dvna", package: "cookie",
+  q1: "No. This copy (0.4.0) is only for csurf, and csurf is listed in package.json but never loaded by the app. (express / express-session use cookie 0.7.2, which is fixed.)",
+  q2: "-", q3: "-", q4: "-",
+  commands: [who("dvna", "cookie"), notImported("dvna", "csurf")],
+  state: "not_affected", justification: "code_not_reachable", reason: "cookie 0.4.0 is only needed by csurf, which DVNA never requires (no csurf in server.js / routes / core)." },
+
+{ id: "C72", repo: "dvna", package: "request",
+  q1: "Only during install: bcrypt -> node-pre-gyp downloads the bcrypt binary.", q2: "-", q3: "-", q4: "-",
+  commands: [who("dvna", "request"), notImported("dvna", "request")],
+  state: "not_affected", justification: "code_not_reachable", reason: "request 2.88.2 is only used by node-pre-gyp at install time; the running app never makes requests with it, so there is no SSRF path." },
+
+{ id: "C73", repo: "dvna", package: "qs",
+  q1: "Only during install. This copy (6.5.5) is needed by 'request' inside node-pre-gyp. Express and body-parser use qs 6.16.1, which is fixed. (Note: the automatic chain in the LLM prompt said 'express -> qs', which was WRONG.)",
+  q2: "-", q3: "-", q4: "-",
+  commands: [who("dvna", "qs")],
+  state: "not_affected", justification: "code_not_reachable",
+  reason: "qs 6.5.5 is only used by 'request' inside node-pre-gyp at install time. The running app parses requests with qs 6.16.1 (express/body-parser), which is not affected." },
+
+{ id: "C74", repo: "dvna", package: "uuid",
+  q1: "Yes, inside sequelize (and request at install time).", q2: "No. The bug is in v3/v5/v6 with a 'buf' argument; sequelize uses v1/v4.", q3: "-", q4: "-",
+  commands: [who("dvna", "uuid"), notImported("dvna", "uuid")],
+  state: "not_affected", justification: "code_not_reachable", reason: "uuid 3.4.0 is used by sequelize for v1/v4 ids without a buffer argument; the vulnerable v3/v5/v6-with-buf path is never called." },
+];

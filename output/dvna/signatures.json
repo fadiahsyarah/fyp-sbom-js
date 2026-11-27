@@ -1,6 +1,6 @@
 {
   "signed_by": "Fadiah (github.com/fadiahsyarah)",
-  "signed_at": "2026-11-13T09:47:13.487Z",
+  "signed_at": "2026-11-27T14:01:04.349Z",
   "algorithm": "Ed25519",
   "public_key": "keys/fadiah-ed25519.pub.pem",
   "public_key_sha256": "1cd487f629843d68a0fb20a71a93b55788d3a75c40ce03db060504259f94a024",
@@ -11,19 +11,34 @@
       "signature": "IJeiqaOSZkGCO05hEPvo/dvg/ubqLUMWLD16N5Tt41o22uhvcAQqHQnzr6mqyJGcN5CpKOZX3t7M9hzmvLWkCQ=="
     },
     {
-      "file": "llm.json",
+      "file": "llm-v1.json",
       "sha256": "0b6421b20746816646efb1919363ab19320b2d2e08ed163787b2cfc0bbf58ee6",
       "signature": "3PODbbjzTkD6MyHBhQigX8KmIO5N7Xhc6cR588PvGz7DB26wjCRvPynED9YRr1aiAYo8sFA0vuxSEaqTVjANAg=="
     },
     {
+      "file": "llm-v2.json",
+      "sha256": "531b2d2557ed6b38fa7e6caac3df368676960e4932f23ab83d453a5988347fff",
+      "signature": "7oPLkSWVc83TwHp0LnuXUFbXizfHNOpDfDe/O0NdKfQkTtk8U7+Z3CWD9lSjkjiJFYpwVcxAEnE/TAxB6cPVBg=="
+    },
+    {
+      "file": "llm.json",
+      "sha256": "20d36a92433f0507db3c907a08fe321c16f56e4a4e50e07a4c2b56ffbfeeaaf4",
+      "signature": "1h3H5z50ABfkVPOgV7mEjJvM+cTlGxxc0e/vVOqtAhHlXH2vejFNTSticX/9dWWifegkDwN0yxPXzVqDtRLDBQ=="
+    },
+    {
       "file": "review.csv",
-      "sha256": "e3ef34e2783fecd47115eb4de9ec9df64e14281cfaf3984613c7c83e47fb1e02",
-      "signature": "nrWeejK02ztYFfEHMpthiICBJtIjgTVvFX+euME1PmwAcAzDweicbZUy526MOu7GKuWWyBLCvDbE+MIQOMnBAA=="
+      "sha256": "9843e82e2d8bd6f98ab3d6b5bd0bc6c05b183432ec8f092024605bcf3d59931b",
+      "signature": "jIjEDKtAPqTj8uUNHAAU3Op6LHnzFbX0zjDLkG26lWr1bBmziqYdv4tUZGKGxpeHTK41S3jMnpWGH6/d34yBBg=="
     },
     {
       "file": "sbom-step1.cdx.json",
       "sha256": "235d53c0a51505445765f9cb75ef4496968deff45d56986e79d189e99bce5cae",
       "signature": "dlyx8x6awn0t5e02ncqLRCPo6OO39GNISu5VYHJQrvDz7DXUaFQahjvw1BqutLvGyolKvGLbZsFNpH44jHC9Dw=="
+    },
+    {
+      "file": "vex-summary.md",
+      "sha256": "ae54b38524ab52df7daffa6df7c7769a193b2fd00ec663e8be01d51e33401038",
+      "signature": "LhsiK6Z2Bo8fTD3jYwkKw39W1TupIV+cixoUYyHIzS6R5RgqO7bRZzAf9tBEAu/rWkMjXbA+e1xpn63PNb3XDQ=="
     },
     {
       "file": "vulnerabilities-step1.vex.cdx.json",
@@ -37,8 +52,8 @@
     },
     {
       "file": "vulnerabilities-step3.vex.cdx.json",
-      "sha256": "4adbaf1a97262a75bd7226d6c430294ac1569364a0b1ec075f4d4893a6c3b52a",
-      "signature": "czE7pcWKmBZXrFxo+sz3qSU9SDbz/EB5nGLBsR7d8UKkTDI1pPcpyy97Mpbo/9GRZBiCCiUbAhcdPWKMeEaFCw=="
+      "sha256": "72d01b2b107a115c4a44a4b0632db8366b7b5d46e259edb4fbbb90291c657a58",
+      "signature": "ck6ZIdJlq0195Sn5ADYGCUWzK6rwvTQPgWDEgOf5hJa5uNJq39NG5FZEszIDyQ5wCSouRN9QVbMh3rgyMF+IAw=="
     }
   ]
 }

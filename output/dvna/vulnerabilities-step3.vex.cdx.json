@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:82af66ac-5317-4f6e-8d83-101d73faa3b7",
+  "serialNumber": "urn:uuid:7d95fe59-60b7-4bf4-a457-acc447dd81ad",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-11-13T09:47:13.364Z",
+    "timestamp": "2026-11-27T13:57:27.015Z",
     "authors": [
       {
         "name": "Fadiah (github.com/fadiahsyarah)"
@@ -65,7 +65,15 @@
       },
       {
         "name": "fyp:llm:role",
-        "value": "suggests a state; the reviewer checks it (all P1 + P2 at least)"
+        "value": "first verdict for each finding, from the official advisory, the Step 2 finding and the library calls in the app's code (team prompt)"
+      },
+      {
+        "name": "fyp:review:method",
+        "value": "code check per library (code_checks.js: 74 checks, the 4 questions + grep/whoneeds commands, prepared with Claude's help); the reviewer runs each check's commands on her laptop and agrees or changes every finding (review_by_library.js)"
+      },
+      {
+        "name": "fyp:llm:input",
+        "value": "advisories/snapshot/advisories.json + output/dvna/vulnerabilities-step2.vex.cdx.json + output/dvna/sbom-step1.cdx.json + repos/dvna (library calls in the app's code)"
       },
       {
         "name": "fyp:signoff:by",
@@ -73,23 +81,23 @@
       },
       {
         "name": "fyp:signoff:date",
-        "value": "2026-11-13T09:47:13.364Z"
+        "value": "2026-11-27T13:57:27.015Z"
       },
       {
         "name": "fyp:signoff:status",
-        "value": "3 of 66 reviewed by me (all P1 + P2 first); the other 63 use the LLM suggestion, marked \"LLM only - not reviewed\""
+        "value": "complete - every vulnerability reviewed"
       },
       {
         "name": "fyp:review:agreed_with_llm",
-        "value": "2"
+        "value": "7"
       },
       {
         "name": "fyp:review:changed",
-        "value": "1"
+        "value": "59"
       },
       {
         "name": "fyp:review:llm_only",
-        "value": "63"
+        "value": "0"
       }
     ]
   },
@@ -134,9 +142,9 @@
         "response": [
           "can_not_fix"
         ],
-        "detail": "Used directly in core/appHandler.js. Remote code execution, no fixed version: replace node-serialize.",
+        "detail": "[C56] core/appHandler.js:218 passes the uploaded file (req.files.products.data) into serialize.unserialize(). A file containing a function with an IIFE '()' runs code on the server (remote code execution).",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -171,16 +179,20 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerability requires a specific setting to work, which is to send serialized strings internally. However, the repo does not have this setting enabled. The line where the attacker's data reaches the vulnerable part is line 218 in core/appHandler.js, where the user input is passed to the serialize.unserialize function without any isolation."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is not available, but the vulnerability is declared in the package-lock.json file and is a direct production dependency, indicating it is used by the running application."
+          "name": "fyp:llm:explanation",
+          "value": "If exploited, an attacker could execute arbitrary code on the server, potentially leading to a security breach. To fix this, the repo needs to enable the setting to send serialized strings internally, such as by using HTTPS instead of HTTP and only sending strings from backend to frontend."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "8c4fa095db9bd56a07481701a73c5359191aa738b82cc1b06b5b82c1385feb71"
+          "value": "5bcec250011ee416bba5130f583d4a6a8fc184d8e5b0a4db953c8ea263ab2ce0"
         },
         {
           "name": "fyp:review:decision",
@@ -189,6 +201,10 @@
         {
           "name": "fyp:review:by",
           "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C56"
         }
       ]
     },
@@ -221,13 +237,11 @@
       ],
       "recommendation": "Upgrade ejs to 3.1.7",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "ejs 2.7.4 is the vulnerable version (fixed in 3.1.7) and builds DVNA's pages in server.js. Upgrade ejs.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C57] Needs the attacker to control settings['view options'] in the render data. DVNA only passes its own objects with single values (e.g. routes/app.js:23 { legacy: req.query.legacy }), never the whole request object.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -259,27 +273,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo uses the ejs library, but we cannot determine if it uses the vulnerable part of the library. We also cannot determine if the attacker can reach the vulnerable part or if the setting is required to exploit the vulnerability. Further investigation is needed to determine if this vulnerability can be exploited in this repo."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is available, but the application is using a version of ejs that is not the latest fixed version (2.7.4)."
+          "name": "fyp:llm:explanation",
+          "value": "The repo uses the ejs library, but we cannot determine if it is vulnerable to the template injection vulnerability. If exploited, an attacker could run arbitrary OS commands on the server."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "5b2b3da71cc0bb21236a2d0a924a4bd3074d662feb15328c46ec180c3f0ba970"
+          "value": "2cfd63d080563bb7e1ba76d38a26fdc1cf22b50ca8cfe302bdb855a4e309b5d1"
         },
         {
           "name": "fyp:review:decision",
-          "value": "agreed with LLM"
+          "value": "changed by reviewer"
         },
         {
           "name": "fyp:review:by",
           "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C57"
         }
       ]
     },
@@ -312,13 +334,11 @@
       ],
       "recommendation": "Upgrade tar to 3.2.2",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "Same tar issue as NodeGoat: tar is only used by libxmljs's installer to unpack its files, not on user input while DVNA runs. Needs a manual check.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -350,19 +370,27 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "not_affected"
         },
         {
           "name": "fyp:llm:justification",
-          "value": "none"
+          "value": "code_not_present"
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in the package-lock.json file, indicating it is a declared dependency, and the application uses it as an indirect dependency through another package (libxmljs)."
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable `tar` library directly. It is only pulled in by another library (`libxmljs -> @mapbox/node-pre-gyp -> tar`), and the vulnerable function (`preservePaths`) is not used in the repo's own code."
+        },
+        {
+          "name": "fyp:llm:explanation",
+          "value": "If the vulnerability is exploited, an attacker could create arbitrary files, execute arbitrary code, or overwrite files on the server. To prevent this, ensure that the `preservePaths` flag is set to `true` in the `tar` library configuration."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "91a48304c7ef63fe3d17fff576f665dbc7f038dc1c0afabab4035fa7b68f2994"
+          "value": "1b1bc2f4f455c1f8e4c9db07b90ba1a8e04940d51fdd2b26814ad16653318dbd"
         },
         {
           "name": "fyp:review:decision",
@@ -371,6 +399,10 @@
         {
           "name": "fyp:review:by",
           "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -403,13 +435,11 @@
       ],
       "recommendation": "Upgrade express-fileupload to 1.1.9",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is available, and the vulnerability is declared in the package-lock.json file, indicating it is a production dependency. The fact that the vulnerable code is used by the running application (direct production dependency) and nothing in the facts shows the vulnerable function cannot be reached, makes it exploitable.",
+        "state": "not_affected",
+        "justification": "requires_configuration",
+        "detail": "[C59] Needs the parseNested option. server.js:17 calls fileUpload() with default options (parseNested off).",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -444,20 +474,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerability requires the parseNested option to be enabled, but the repo's code does not show this option being enabled. The line `app.use(fileUpload());` only enables the file upload middleware, but does not specify the parseNested option. Therefore, the vulnerability is not exploitable without additional configuration. An attacker could potentially enable the parseNested option by modifying the `fileUpload()` function or the `app.use()` middleware, but this would require additional configuration beyond what is shown in the repo's code."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is available, and the vulnerability is declared in the package-lock.json file, indicating it is a production dependency. The fact that the vulnerable code is used by the running application (direct production dependency) and nothing in the facts shows the vulnerable function cannot be reached, makes it exploitable."
+          "name": "fyp:llm:explanation",
+          "value": "If the parseNested option is enabled, an attacker could send a corrupt HTTP request to cause denial of service or arbitrary code execution. However, the repo's code does not show this option being enabled, so the vulnerability is not currently exploitable. To fix this, the repo would need to add the `parseNested: true` option to the `fileUpload()` function or the `app.use()` middleware."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "1406bbda3fd22aa488f90a9373b1e99e206c03427231fc7fecc8aa4b6280972c"
+          "value": "b320869a11b3c1d646b7effc03c52dbd011bee44646ae7364080ea521abf6309"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C59"
         }
       ]
     },
@@ -490,13 +532,13 @@
       ],
       "recommendation": "Upgrade mathjs to 7.5.1",
       "analysis": {
-        "state": "exploitable",
+        "state": "in_triage",
         "response": [
           "update"
         ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is available, but the application is using an older version of the package (3.10.1) that is not fixed by the EPSS (0.03924).",
+        "detail": "[C60] The pollution is in deepExtend, which runs on configuration updates. User expressions do reach mathjs.eval (appHandler.js:197), but whether an expression can trigger a config update is not proven from the code.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -531,20 +573,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerability requires a specific setting to work, but the setting is not turned on in the repo. The official advisory states that the package mathjs before 7.5.1 are vulnerable to Prototype Pollution via the deepExtend function that runs upon configuration updates. However, the repo's settings for this library do not include any configuration options, so the vulnerability is not exploitable. The exact line that takes the attacker's data is line 197 in core/appHandler.js, where the user input is passed to the mathjs.eval function without any configuration options being applied."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is available, but the application is using an older version of the package (3.10.1) that is not fixed by the EPSS (0.03924)."
+          "name": "fyp:llm:explanation",
+          "value": "If the vulnerability is exploited, an attacker could run commands on the server or crash the app. To fix this, the repo should add configuration options to the mathjs library to prevent Prototype Pollution."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "1dc8cc0a792ec9cf8de316ea19cfa93ebe14387a8e708e42fe0f16ab1b26fa4f"
+          "value": "406d02f0c0783aadec48f564434e5e736409e08a2712072931fe85f53acb5cff"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C60"
         }
       ]
     },
@@ -581,9 +635,9 @@
         "response": [
           "can_not_fix"
         ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerable package is a production dependency and is pulled in by another package (express-fileupload) that is used by the application, indicating that the vulnerable code is reachable.",
+        "detail": "[C61] fileUpload() is global (server.js:17), so busboy/dicer parse every multipart request; a malformed header crashes the Node process (DoS) without logging in.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -615,23 +669,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "We can't determine if the vulnerability is exploitable because we can't point to the exact line where the attacker's data reaches the vulnerable part. The repo uses the library indirectly through express-fileupload -> busboy -> dicer, but we can't see the vulnerable code in the repo's own code. We also can't determine if the setting is needed or if it's turned on, as there are no settings lines found for this library."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerable package is a production dependency and is pulled in by another package (express-fileupload) that is used by the application, indicating that the vulnerable code is reachable."
+          "name": "fyp:llm:explanation",
+          "value": "If the vulnerability is exploited, an attacker could crash the Node.js service or achieve a complete denial of service. To fix this, the repo would need to update the indirect dependency to a version that fixes the vulnerability, or configure the setting to turn off the vulnerable feature."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "3d507cf46e58f6a54f71015f468580d85de582154602d2f0a4bb04256fa5f59f"
+          "value": "a564c2a06046f462d0a07fa510257b010bf396359c93e7005bfbb2b8d9a16b2b"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C61"
         }
       ]
     },
@@ -664,13 +730,11 @@
       ],
       "recommendation": "Upgrade mysql2 to 3.9.8",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerable package is a direct production dependency, declared in the lock file scope, and not imported by the app's own code, indicating the vulnerable code is not present in the application's runtime environment.",
+        "state": "not_affected",
+        "justification": "requires_environment",
+        "detail": "[C62] These need the attacker to control the MySQL server's replies (column names, field metadata, auth switch). DVNA connects to its own database from config/db.js.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -702,23 +766,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library (check 1), but the framework (Express) may use it behind the scenes. We cannot determine if the vulnerable part of the library is used (check 2) or if an attacker can reach it (check 3) without more information. Additionally, we cannot determine if a specific setting is needed to exploit the vulnerability (check 4) since no settings lines are found for this library. Therefore, we cannot make a determination about the exploitability of this vulnerability in this repo."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerable package is a direct production dependency, declared in the lock file scope, and not imported by the app's own code, indicating the vulnerable code is not present in the application's runtime environment."
+          "name": "fyp:llm:explanation",
+          "value": "The repo does not use the vulnerable library directly, but it's unclear if the framework (Express) uses it behind the scenes. If the framework does use it, an attacker could potentially exploit the vulnerability. However, without more information, we cannot determine the severity of the issue."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "dc8088b9f7f8e8defe528209525652e3c78c99abfbe5c8322d1234aef9b3c9b1"
+          "value": "6e2f38e5fe85d4e97fd1bdda1e6133855aa1b2f6c733c3957a4c3c596053e9ca"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C62"
         }
       ]
     },
@@ -751,13 +827,11 @@
       ],
       "recommendation": "Upgrade tough-cookie to 4.1.3",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is an indirect dependency, and the application does not import the vulnerable package directly. The dependency chain is not fully known, making it unclear if the vulnerable code is reachable by the application.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C63] Only used by 'request' inside node-pre-gyp at install time; the running app never makes requests with it.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -789,23 +863,39 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "in_triage"
+          "value": "not_affected"
         },
         {
           "name": "fyp:llm:justification",
-          "value": "none"
+          "value": "code_not_present"
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is an indirect dependency, and the application does not import the vulnerable package directly. The dependency chain is not fully known, making it unclear if the vulnerable code is reachable by the application."
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library tough-cookie directly. Although it is an indirect dependency, the repo's own code does not import or use it. Therefore, the vulnerability is not exploitable."
+        },
+        {
+          "name": "fyp:llm:explanation",
+          "value": "If the vulnerability is exploited, an attacker could potentially run commands on the server or crash the app. However, since the repo does not use the vulnerable library, no action is required."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "8f8680f301cc650d190b5bbc5ed3fa802a130747c6dbc932902a53cc53409c6f"
+          "value": "cfaadb6f8177ad4c9bcdcc2877dffb221264289eaa33f152487985c759694eaa"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C63"
         }
       ]
     },
@@ -838,13 +928,11 @@
       ],
       "recommendation": "Upgrade mysql2 to 3.9.4",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerable package is a direct production dependency, declared in the lock file scope, and is used by the running application (dvna). The fact that it's not imported directly by the app's own code doesn't affect its exploitability since it's a dependency of another package that is used.",
+        "state": "not_affected",
+        "justification": "requires_environment",
+        "detail": "[C62] These need the attacker to control the MySQL server's replies (column names, field metadata, auth switch). DVNA connects to its own database from config/db.js.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -876,23 +964,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library (check 1), but the framework (Express) may use it behind the scenes. We cannot determine if the vulnerable part of the library is used (check 2) or if an attacker can reach it (check 3) without more information. Additionally, we cannot determine if a specific setting is needed to exploit the vulnerability (check 4) since no settings lines are found for this library. Further investigation is required to determine the impact of this vulnerability on the repo."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerable package is a direct production dependency, declared in the lock file scope, and is used by the running application (dvna). The fact that it's not imported directly by the app's own code doesn't affect its exploitability since it's a dependency of another package that is used."
+          "name": "fyp:llm:explanation",
+          "value": "The repo uses Express, which may use the vulnerable mysql2 library behind the scenes. We cannot determine if the vulnerability can be exploited without more information. If exploited, an attacker could potentially run commands on the server or crash the app."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "748dc55f23e327c005a2132ae65ec228a352a8cb83f79357c7fe165c855f6c99"
+          "value": "67e3517f7f7cfac9a62b13dd54078ec30045998007fd83fcfd8cdf49a3ce9aff"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C62"
         }
       ]
     },
@@ -929,9 +1029,9 @@
         "response": [
           "update"
         ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is available, indicating that the vulnerability has been patched. The application is using a direct production dependency, and the vulnerable code is imported by the app's code, making it reachable.",
+        "detail": "[C60] core/appHandler.js:197 mathjs.eval(req.body.eqn): the user's expression is evaluated by mathjs 3.10.1, whose expression parser can be escaped to run JavaScript (arbitrary code execution).",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -966,20 +1066,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerability requires a specific setting to work, but the setting is not turned on in the repo. The official advisory recommends updating to version 3.17.0 or later, but the repo does not have this setting enabled. An attacker could potentially exploit this vulnerability if the setting is turned on, allowing them to execute arbitrary code. The repo's code uses the mathjs library and passes user input to the eval function, which is vulnerable to arbitrary code execution. The exact line where the attacker's data reaches the vulnerable part is line 197 of core/appHandler.js: mathjs.eval(req.body.eqn)."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is available, indicating that the vulnerability has been patched. The application is using a direct production dependency, and the vulnerable code is imported by the app's code, making it reachable."
+          "name": "fyp:llm:explanation",
+          "value": "If the setting is turned on, an attacker could run commands on the server, read private files, or crash the app. The repo should update to version 3.17.0 or later and enable the setting to prevent exploitation."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "4fd04e27dfff32b9c90a4ae84e486f5024505684747185104a76da1c0596265d"
+          "value": "f3a7083754bbcc46abe7832b6c65647f797286e4fe9f0fc625f211a4311cfba9"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "agreed with LLM"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C60"
         }
       ]
     },
@@ -1016,9 +1128,9 @@
         "response": [
           "update"
         ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in the package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (mathjs).",
+        "detail": "[C64] typed-function 0.10.5 runs function names as code; it is reached through mathjs.eval(req.body.eqn) at core/appHandler.js:197, so a crafted expression can run JavaScript.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -1050,23 +1162,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library directly, but it is pulled in by another library (mathjs -> typed-function). We cannot determine if the vulnerable part of the library is used or if an attacker can reach it without more information."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in the package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (mathjs)."
+          "name": "fyp:llm:explanation",
+          "value": "The repo uses a library that has a known vulnerability, but it is not directly used in the repo's code. An attacker could potentially exploit the vulnerability if the library is used indirectly, but we cannot confirm this without more information."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "cb9dc90642d520b34f18521dd3284091a05653e3a5c9c389a3596a65a4f79fe9"
+          "value": "fba9b101fec3af9d4d0347da9e450e77bfbe97eec8445915b4f631449003f57e"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C64"
         }
       ]
     },
@@ -1099,13 +1223,11 @@
       ],
       "recommendation": "Upgrade form-data to 2.5.4",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerable package is declared in the lock file scope of production, indicating it is a dependency of the application, and the EPSS score is high (0.0181), suggesting a significant exploitability.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C65] Only used by 'request' inside node-pre-gyp at install time; the app never sends multipart forms.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -1137,23 +1259,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) and Check 2 (VULNERABLE PART) are YES, but Check 3 (ATTACKER CAN REACH IT) is unclear. Check 4 (SPECIAL SETTING) is NO, as there are no settings lines found for this library. The vulnerability is related to the use of `Math.random()` in the `form-data` library, but it is unclear if the attacker's data can reach the vulnerable part of the code."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerable package is declared in the lock file scope of production, indicating it is a dependency of the application, and the EPSS score is high (0.0181), suggesting a significant exploitability."
+          "name": "fyp:llm:explanation",
+          "value": "The dvna repository uses the `form-data` library, which has a critical vulnerability related to the use of `Math.random()`. However, it is unclear if an attacker can reach the vulnerable part of the code, as the repository's own code does not use the library directly. Further investigation is needed to determine if the vulnerability can be exploited."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "aba502bea55e6a22d4e0b037bc1447e0ad933977629fac5cb4370e9faeb50afd"
+          "value": "0aa824d907165086fb308ea991c86380dd1a404053271159c832df0e07f79db2"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C65"
         }
       ]
     },
@@ -1186,13 +1320,11 @@
       ],
       "recommendation": "Upgrade validator to 13.7.0",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in /package-lock.json, indicating it's a production dependency, but the imported_by_app_code fact shows the app does not directly import the vulnerable code, suggesting it's not directly reachable.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C66] sequelize only calls validator for validation rules written in the models; DVNA's models/ have none, so isURL/isLength are never run on user input.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -1227,20 +1359,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "We cannot determine if the vulnerability is exploitable because we cannot confirm if the vulnerable part of the library is used in the repo's code. The repo does not import the library directly, but it is pulled in by another library (sequelize -> validator), and we cannot confirm if the vulnerable part is used in that indirect dependency. We also cannot determine if the vulnerable part is reachable by an attacker or if a specific setting is needed to exploit the vulnerability. Further investigation is required to determine the state of this vulnerability."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in /package-lock.json, indicating it's a production dependency, but the imported_by_app_code fact shows the app does not directly import the vulnerable code, suggesting it's not directly reachable."
+          "name": "fyp:llm:explanation",
+          "value": "The vulnerability is not clear because the repo does not import the library directly, and we cannot confirm if the vulnerable part is used in the repo's code or if it is reachable by an attacker. If the vulnerability is exploited, an attacker could potentially cause the application to crash or behave unexpectedly."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "74188335eaed35e6c8d0ea305fd4d7928a61fdc86222c5f6d02303b769025f25"
+          "value": "0b657c8036a148c0ec8f5deb4ff3817d7b8659fd7b672bca128b58c5a1320514"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C66"
         }
       ]
     },
@@ -1277,9 +1421,9 @@
         "response": [
           "update"
         ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is available, but the application is using an older version of the package (3.10.1) that is not fixed.",
+        "detail": "[C60] Same path: user expression from req.body.eqn into mathjs.eval (appHandler.js:197) -> arbitrary code execution.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -1314,20 +1458,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerability requires a specific setting to work, but the setting is not turned on in the repo. The official advisory recommends upgrading to version 3.17.0 or later, but the repo does not have this setting enabled. An attacker could potentially exploit this vulnerability if the setting were turned on, allowing them to execute arbitrary code. However, without this setting, the vulnerability is not exploitable."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is available, but the application is using an older version of the package (3.10.1) that is not fixed."
+          "name": "fyp:llm:explanation",
+          "value": "If the setting is turned on, an attacker could run commands on the server, read private files, or crash the app. To fix this, the repo administrator should enable the setting to allow the vulnerability to be exploited."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "99d72d97282c6609ff26d79d391f11b026b89c49c64ed34d2d8a96be3cc42fd2"
+          "value": "fb423b2443c81addeb3c64fb0a1ff1ae355d6b81dca3057c2aa48c4fd6f4c29b"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "agreed with LLM"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C60"
         }
       ]
     },
@@ -1360,13 +1516,11 @@
       ],
       "recommendation": "Upgrade sequelize to 6.19.1",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is available, but the application is using an older version (4.44.4) of sequelize, which is not the latest version (6.19.1).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C67] Needs a query that uses 'replacements' together with 'where'. DVNA never uses replacements. (Its user search at core/appHandler.js:10 IS an SQL injection, but that is DVNA's own string concatenation, not this library bug.)",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -1401,20 +1555,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerability requires a specific setting to work, which is the `replacements` option in Sequelize. However, this option is not enabled by default. The repo's code uses Sequelize with the `replacements` option enabled, but it is not turned on by default. An attacker could potentially exploit this vulnerability by setting the `replacements` option to `true` in the environment variables or configuration files."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is available, but the application is using an older version (4.44.4) of sequelize, which is not the latest version (6.19.1)."
+          "name": "fyp:llm:explanation",
+          "value": "If the `replacements` option is not enabled, the vulnerability cannot be exploited. However, if an attacker can manipulate the environment variables or configuration files, they may be able to enable the `replacements` option and exploit the vulnerability."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "b54ad860160064e19b239b7f32c159dfecd6ba855750543c4db60fb564a1ea6a"
+          "value": "ce3fdb0f611f9318887d4569e2435b5696807aea03335d42bfbd0f6e7d05c76b"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C67"
         }
       ]
     },
@@ -1447,13 +1613,11 @@
       ],
       "recommendation": "No fixed version available",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "can_not_fix"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is not available, but the vulnerability is declared in the package-lock.json file and is a direct production dependency, indicating it is used by the running application.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C59] The overwrite happens when uploaded files are saved with mv(). DVNA never saves uploads; it only reads .data in memory (core/appHandler.js:218, 235). (The advisory is also disputed by the author.)",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -1488,20 +1652,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerable part of the library (express-fileupload) is used in the repo, and an attacker can reach it through the fileUpload() function. However, the fix version is not available, and the setting 'fileUpload' is enabled in the repo's settings. An attacker could exploit this vulnerability by uploading a malicious file, but this would require the 'fileUpload' setting to be enabled, which is currently on in the repo's settings."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is not available, but the vulnerability is declared in the package-lock.json file and is a direct production dependency, indicating it is used by the running application."
+          "name": "fyp:llm:explanation",
+          "value": "If exploited, an attacker could upload malicious files to the server, potentially leading to arbitrary file overwrites and other security issues. To mitigate this, ensure the 'fileUpload' setting is disabled in the repo's settings."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "b6e55eda2f68407649244bec43075c891da92cb60feb9715b9ad94e8030063f7"
+          "value": "5c7a3e7f3a75dfef7e200384ab7fd7bee37ec375725849829efe6e9912d95b46"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C59"
         }
       ]
     },
@@ -1534,13 +1710,11 @@
       ],
       "recommendation": "Upgrade tar to 4.4.18",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is only exploitable on Windows, but the application is not specified to run on Windows, and there is no indication that the tar package is used for building or testing on Windows.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -1572,23 +1746,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "We cannot determine if the vulnerability is exploitable because we cannot point to the exact line where the attacker's data reaches the vulnerable part. The repo uses the tar library, but it is only pulled in by another library (libxmljs -> @mapbox/node-pre-gyp -> tar), and we cannot see the lines of code that use this library. Therefore, we cannot determine if the vulnerable part of the library is used in the repo."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is only exploitable on Windows, but the application is not specified to run on Windows, and there is no indication that the tar package is used for building or testing on Windows."
+          "name": "fyp:llm:explanation",
+          "value": "If the vulnerability is exploited, an attacker could create arbitrary files, execute arbitrary code, or overwrite files on the server. To mitigate this risk, check the repo's dependencies and ensure that the tar library is not used in a way that could lead to exploitation."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "cfcbccc0aa71336b0f29bb62d35e38d1df9d1aa13f9e9489037f7c1209ece450"
+          "value": "293a8102def06e0a747b9567e086fba1934afee59731d704ab86d97d72a008a7"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -1621,13 +1807,11 @@
       ],
       "recommendation": "No fixed version available",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "can_not_fix"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is not available, indicating the vulnerability is still present in the latest version of libxmljs (0.19.10).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C68] Needs namespaces() to be called on the parsed XML. DVNA only calls root(), childNodes() and text() (core/appHandler.js:236-241).",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -1662,20 +1846,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerable function `_wrap__xmlNode_nsDef_get` requires the `noent` and `noblanks` options to be set to `true` to be called. However, in the repo's code, these options are set to `true` in the `libxmljs.parseXmlString` function call. This means that an attacker can send specially crafted XML to the `products` endpoint, which would cause the `_wrap__xmlNode_nsDef_get` function to be called with the vulnerable options, potentially leading to a denial of service or remote code execution. The exact line where the attacker's data reaches the vulnerable part is line 235 of `core/appHandler.js`, where the `libxmljs.parseXmlString` function is called with the `noent` and `noblanks` options set to `true`."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is not available, indicating the vulnerability is still present in the latest version of libxmljs (0.19.10)."
+          "name": "fyp:llm:explanation",
+          "value": "If exploited, an attacker could cause the server to crash or execute arbitrary code. To fix this, the `noent` and `noblanks` options should be set to `false` in the `libxmljs.parseXmlString` function call."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "2d72bfd5896a7e09aff7621e2b3f3cbf7ad1e0e4789b66c3ba1ffdbb171865db"
+          "value": "7881d4c26d3e7870efd1667e437933e0e67fe77f1f576dcc6e6db2843f615782"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C68"
         }
       ]
     },
@@ -1708,13 +1904,11 @@
       ],
       "recommendation": "No fixed version available",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "can_not_fix"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is not available, indicating the vulnerability is still present in the latest version of libxmljs (0.19.10).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C68] Needs attrs() to be called on the parsed XML. DVNA only calls root(), childNodes() and text() (core/appHandler.js:236-241).",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -1749,20 +1943,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerable function `attrs()` is used in the `libxmljs.parseXmlString()` function, but the `XML_PARSE_HUGE` flag is not enabled. The `XML_PARSE_HUGE` flag is required to enable the vulnerability. The repo's settings for this library do not include this flag, so the vulnerability is not exploitable. An attacker could potentially exploit this vulnerability if the flag is enabled, but for now, it is not a risk."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is not available, indicating the vulnerability is still present in the latest version of libxmljs (0.19.10)."
+          "name": "fyp:llm:explanation",
+          "value": "If the `XML_PARSE_HUGE` flag is enabled, an attacker could potentially exploit a type confusion vulnerability in the `libxmljs` library, which could lead to denial of service, data leak, infinite loop, and remote code execution. To prevent this, ensure that the `XML_PARSE_HUGE` flag is not enabled in the repo's settings."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "58b1fb88654a59774ca4c0424aed01d7e627a8eff1be08411f69ec6699021b2c"
+          "value": "9b7dddfb190c518c1731182b309a52f3bf5fc38f7bec72d291448b745e32d2c9"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C68"
         }
       ]
     },
@@ -1799,9 +2005,9 @@
         "response": [
           "update"
         ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in the lock file scope (production) and is a direct production dependency, indicating it is shipped with the application. The fact that it is used by the app's code (imported by the app's code or by a package the app uses) further supports this state.",
+        "detail": "[C69] DVNA logs users in with passport sessions (server.js:31-32, routes/main.js:51). passport 0.4.1 keeps the same session on login/logout, so a planted session id stays valid after the victim logs in (session fixation).",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -1836,20 +2042,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerability requires the 'session' option to be set to 'true' in the passport configuration. However, the repo's settings for this library have 'session' set to 'true' (line 32), which means the vulnerable part of the library is enabled. An attacker can send their own data to the vulnerable part by sending a request to the server, and the 'session' option is already set to 'true', making it possible to exploit the vulnerability."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in the lock file scope (production) and is a direct production dependency, indicating it is shipped with the application. The fact that it is used by the app's code (imported by the app's code or by a package the app uses) further supports this state."
+          "name": "fyp:llm:explanation",
+          "value": "If the vulnerability is exploited, an attacker could regenerate sessions, potentially allowing them to access sensitive data or perform unauthorized actions. To prevent this, ensure that the 'session' option is set to 'false' in the passport configuration."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "c53e6be56c1e0cad9ba5e47253b9b08b486e42dc19e57a07042825ddc2a2e884"
+          "value": "e2fc5e41c7e8d5012d9212772d96b508ae615bf1b14727cfa0661fef0ed91ba9"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "agreed with LLM"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C69"
         }
       ]
     },
@@ -1882,13 +2100,11 @@
       ],
       "recommendation": "Upgrade mysql2 to 3.9.7",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerable package is a direct production dependency, declared in the lock file scope, and is used by the running application (dvna). The fact that it's not imported directly by the app's own code does not affect its exploitability.",
+        "state": "not_affected",
+        "justification": "requires_configuration",
+        "detail": "[C62] Needs an attacker-controlled 'timezone' option. config/db.js sets no timezone (only username, password, database, host, port, dialect).",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -1920,23 +2136,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library (check 1), but the framework (Express) may use it behind the scenes. We cannot determine if the vulnerable part of the library is used (check 2) or if an attacker can reach it (check 3) without more information. Additionally, we cannot determine if a specific setting is needed to exploit the vulnerability (check 4) since no settings lines are found for this library. Therefore, we cannot make a determination about the exploitability of this vulnerability in this repo."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerable package is a direct production dependency, declared in the lock file scope, and is used by the running application (dvna). The fact that it's not imported directly by the app's own code does not affect its exploitability."
+          "name": "fyp:llm:explanation",
+          "value": "The repo does not use the vulnerable library, but it's unclear if the framework uses it behind the scenes. If the framework does use it, an attacker may be able to reach the vulnerable part, but we cannot determine if the vulnerability can be exploited without more information."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "87f26f1a5bdee1163dd8c5e069a33ed1c6c75854557884bc7315b357896c03de"
+          "value": "9da816667570ed1f727ef0237ee24567e652ee50721626e59dc7c9aef41bdc93"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C62"
         }
       ]
     },
@@ -1969,13 +2197,11 @@
       ],
       "recommendation": "Upgrade mysql2 to 3.9.4",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerable package is a direct production dependency, declared in the lock file scope, and not imported by the app's own code, indicating it is shipped with the application.",
+        "state": "not_affected",
+        "justification": "requires_environment",
+        "detail": "[C62] These need the attacker to control the MySQL server's replies (column names, field metadata, auth switch). DVNA connects to its own database from config/db.js.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -2007,23 +2233,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) and Check 2 (VULNERABLE PART) are NO, but Check 3 (ATTACKER CAN REACH IT) is YES. We cannot determine if the vulnerability is exploitable without knowing the exact line where the attacker's data reaches the vulnerable part. The repo uses Express, which may use the mysql2 library behind the scenes, but we cannot confirm this. Therefore, we cannot determine if the vulnerability is exploitable or not."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerable package is a direct production dependency, declared in the lock file scope, and not imported by the app's own code, indicating it is shipped with the application."
+          "name": "fyp:llm:explanation",
+          "value": "The vulnerability may be present, but we cannot determine if it can be exploited without more information. If the vulnerability is exploited, an attacker could potentially run commands on the server or crash the app. To determine if the vulnerability is exploitable, we need to review the repo's code and settings to see if the mysql2 library is used behind the scenes and if the vulnerable function is called."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "71b54831f6833b408e0b3c874646cf88679b0c1b51a78e2733a349cde1e8bc83"
+          "value": "ba7c1239dffae616688c705286113005832b211206b7896026345eeb38abe9fe"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C62"
         }
       ]
     },
@@ -2056,13 +2294,11 @@
       ],
       "recommendation": "Upgrade tar to 6.2.1",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is only exploitable due to an indirect dependency, and the app's code does not import the vulnerable package directly. The EPSS score is also low (0.00929), which may indicate a lower risk.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -2097,20 +2333,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) decided it, and the exact file and line used was not present in the repo's own code. Check 4 (SPECIAL SETTING) is unclear because there are no settings lines found for this library, but Check 1 and 2 are YES (the library is used indirectly by another package) and Check 3 is unclear because we cannot point to the exact line where the attacker's data reaches the vulnerable part."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is only exploitable due to an indirect dependency, and the app's code does not import the vulnerable package directly. The EPSS score is also low (0.00929), which may indicate a lower risk."
+          "name": "fyp:llm:explanation",
+          "value": "The repo uses the tar library indirectly, but we cannot determine if the vulnerable part is used. The vulnerability requires a specific setting to work, but we cannot determine if that setting is turned on in the repo."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "3a155463108af8ac064592d7677253a8628314d3c1d5a2ed4c23b59fff110e55"
+          "value": "baa63be609fa9063923b3d70bb6d7fdf05037108cebe9fbd6d76b6fa4bc80a62"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -2143,13 +2391,11 @@
       ],
       "recommendation": "Upgrade sequelize to 6.29.0",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is 6.29.0, which is not present in the production dependency (sequelize 4.44.4).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C67] Needs user input in the 'attributes' list. DVNA never builds attributes from user input (core/*.js).",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -2184,20 +2430,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerable function rawAttributes requires the user to explicitly opt-in to either the Sequelize 7 behavior (always escape) or the Sequelize 5 behavior. However, the repo's settings do not indicate that this feature is enabled. The line models/index.js:5 sets the Sequelize variable to require the library, but does not enable the rawAttributes feature. An attacker could potentially enable this feature by setting the database option to use raw attributes, but this would require configuration. If the feature is enabled, an attacker could exploit the rawAttributes function to inject malicious SQL code into the database queries."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is 6.29.0, which is not present in the production dependency (sequelize 4.44.4)."
+          "name": "fyp:llm:explanation",
+          "value": "If the rawAttributes feature is enabled, an attacker could inject malicious SQL code into the database queries, potentially allowing them to access or modify sensitive data. To prevent this, ensure that the rawAttributes feature is disabled in the database settings."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "8a4675826d8a6557d9dcb4f419f6227d3537c2bc5c46b30518b86e4db2cceeec"
+          "value": "43b5e96545ce5fe3d2d26f2f029884f30ec07383c6e726ea2bd0acb2530876d2"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C67"
         }
       ]
     },
@@ -2230,13 +2488,11 @@
       ],
       "recommendation": "Upgrade sequelize to 6.28.1",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is 6.28.1, which is not present in the production dependency (sequelize 4.44.4).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C67] Needs an invalid value (not an object) at the top of 'where'. DVNA always writes where: { ... } objects in its own code (core/authHandler.js:22, passport.js:14).",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -2271,20 +2527,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerable part of the library (unsafe fall-through in getWhereConditions) requires a specific setting to work (database URL). The repo's setting for this library is turned on (models/index.js:5: var Sequelize = require(\"sequelize\");), but the database URL is not set in the environment variables (process.env.DATABASE_URL). An attacker could potentially set the database URL to a malicious value, allowing them to exploit the vulnerability."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is 6.28.1, which is not present in the production dependency (sequelize 4.44.4)."
+          "name": "fyp:llm:explanation",
+          "value": "If the vulnerability is exploited, an attacker could potentially manipulate the database URL to execute malicious queries, potentially leading to unauthorized access or data tampering. To mitigate this risk, ensure that the database URL is set to a secure value in the environment variables."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "8b8e8f9b998449ce6c79dc6323cdaffbbb7ea9cdca078b81337d0c9aeaa17de0"
+          "value": "635f6957664f24be18221ca47b027330ef0e4dfbb7e7c194392a2d22569b3f62"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C67"
         }
       ]
     },
@@ -2321,9 +2589,9 @@
         "response": [
           "update"
         ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is 5.0.0, which is not present in the application's production dependency (bcrypt 1.0.3), indicating the vulnerability is still exploitable.",
+        "detail": "[C70] User passwords go into bCrypt.hashSync (authHandler.js:79, appHandler.js:153). bcrypt 1.0.3 truncates passwords longer than 255 bytes wrongly, so different long passwords can match the same hash.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -2358,20 +2626,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerability requires a specific setting to work, which is the `saltRounds` option. The repo's settings for this library do not include any configuration, but the `genSaltSync` function is used with a hardcoded salt round of 10. To fix the vulnerability, the `saltRounds` option would need to be set to a lower value, such as 10, to prevent the truncation of data. If this setting is not configured, the vulnerability is not exploitable."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is 5.0.0, which is not present in the application's production dependency (bcrypt 1.0.3), indicating the vulnerability is still exploitable."
+          "name": "fyp:llm:explanation",
+          "value": "If the `saltRounds` option is not configured, an attacker could potentially exploit the vulnerability by setting a high value for `saltRounds`, allowing them to bypass the truncation of data and potentially crack the hashed password. To prevent this, the `saltRounds` option should be set to a lower value, such as 10, and the `genSaltSync` function should be used with a secure salt value."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "284a03fc2418ef5f7ae3e17599632dca7470835628c73a6e9c934b5b63700f52"
+          "value": "b106dad6b94c2d155af6bc2f2aaa38d3b6580541edbcf344d12b34d046586c06"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "agreed with LLM"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C70"
         }
       ]
     },
@@ -2404,13 +2684,11 @@
       ],
       "recommendation": "Upgrade mysql2 to 3.9.3",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerable package is a direct production dependency and is declared in the lock file, indicating it is shipped with the application. The fact that it is not imported directly by the app's own code does not negate its potential impact on the application.",
+        "state": "not_affected",
+        "justification": "requires_environment",
+        "detail": "[C62] These need the attacker to control the MySQL server's replies (column names, field metadata, auth switch). DVNA connects to its own database from config/db.js.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -2442,23 +2720,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library (check 1), but the framework (Express) may use it behind the scenes. We cannot determine if the vulnerable part of the library is used (check 2) or if an attacker can reach it (check 3) without more information. Additionally, we cannot determine if a specific setting is needed to exploit the vulnerability (check 4) since no settings lines are found for this library. Therefore, we cannot make a determination about the exploitability of this vulnerability in this repo."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerable package is a direct production dependency and is declared in the lock file, indicating it is shipped with the application. The fact that it is not imported directly by the app's own code does not negate its potential impact on the application."
+          "name": "fyp:llm:explanation",
+          "value": "The repo does not use the vulnerable library, but it's unclear if the framework Express uses it behind the scenes. If the framework does use it, an attacker may be able to inject a colon character to exploit the vulnerability. If you're concerned about this vulnerability, check the Express documentation to see if it uses the mysql2 library and if the vulnerable `keyFromFields` function is used."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "98604a9219c8985aa561e87605cb99aa7bb0d6086fa0a9c8a9f105a846540311"
+          "value": "8d3409b5a9dfb13d626929abb04d08dae6ac65c39388058ff21ee00f9dee7e6d"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C62"
         }
       ]
     },
@@ -2491,13 +2781,11 @@
       ],
       "recommendation": "Upgrade cookie to 0.7.0",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is only exploitable when the cookie name, path, and domain are provided with out of bounds characters, but the fact that the app is not importing the vulnerable code directly implies that the vulnerable function cannot be reached.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C71] cookie 0.4.0 is only needed by csurf, which DVNA never requires (no csurf in server.js / routes / core).",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -2532,20 +2820,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library directly, but it is pulled in by another library (csurf -> cookie). We cannot determine if the attacker can reach the vulnerable part without more information about the framework's usage of the library."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is only exploitable when the cookie name, path, and domain are provided with out of bounds characters, but the fact that the app is not importing the vulnerable code directly implies that the vulnerable function cannot be reached."
+          "name": "fyp:llm:explanation",
+          "value": "If the vulnerability is exploited, an attacker could potentially set unexpected values in cookies, which could lead to security issues. To mitigate this, ensure that the csurf library is updated to a version that fixes the vulnerability (0.7.0) and avoid passing untrusted or arbitrary values for cookie fields."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "602a66bfe638315d3002e448dc161877bc0feea43220b2b92387d78f99487b7c"
+          "value": "c52a4200f0c85962fa189521d6b20b76839e9eb3fe092314d0bb44c17dbbc1e6"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C71"
         }
       ]
     },
@@ -2578,13 +2878,11 @@
       ],
       "recommendation": "No fixed version available",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "can_not_fix"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is an indirect dependency, and the app does not import the vulnerable package directly. The dependency chain is not fully known, making it unclear if the vulnerable code is reachable by the app's code.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C72] request 2.88.2 is only used by node-pre-gyp at install time; the running app never makes requests with it, so there is no SSRF path.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -2619,20 +2917,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library directly, but it is pulled in by another library (bcrypt -> node-pre-gyp -> request). We cannot determine if the vulnerable part of the library is used or if an attacker can reach it without more information about the framework's usage of the library. Therefore, we cannot decide if the vulnerability is exploitable or not."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is an indirect dependency, and the app does not import the vulnerable package directly. The dependency chain is not fully known, making it unclear if the vulnerable code is reachable by the app's code."
+          "name": "fyp:llm:explanation",
+          "value": "The vulnerability is not directly exploitable because the repo does not use the vulnerable library. However, the vulnerability could be exploitable if the framework uses the library behind the scenes. Further investigation is needed to determine the impact of this vulnerability on the repo."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "636d360222aa2f1a2aa8f49363de7e8b06f55389cf4409712d5e4eddeb7a3d83"
+          "value": "592d83eff1c330d709535e0f13c18ee667b648d7905f1212cdcf279c85deaf87"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C72"
         }
       ]
     },
@@ -2665,13 +2975,11 @@
       ],
       "recommendation": "Upgrade form-data to 2.5.6",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in the package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (bcrypt).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C65] Only used by 'request' inside node-pre-gyp at install time; the app never sends multipart forms.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -2703,23 +3011,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) and Check 2 (VULNERABLE PART) are YES, but Check 3 (ATTACKER CAN REACH IT) is unclear. Check 4 (SPECIAL SETTING) is NO, as there are no settings lines found for this library. The exact lines that use the library are not shown, so it is unclear if the attacker's data reaches the vulnerable part."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in the package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (bcrypt)."
+          "name": "fyp:llm:explanation",
+          "value": "The repo uses the form-data library, which has a known vulnerability. However, it is unclear if an attacker can reach the vulnerable part of the code, as the lines that use the library are not shown. Additionally, there are no settings lines found for this library, so it is unclear if the vulnerability requires a specific setting to work."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "829abb866face70b1c27cdef7591418f3913e8b90ce36a9190a9337089e6c5ce"
+          "value": "2255c9b46dab9693dc13dfb315811176f766e1f1a0b44cc10c2351955b3a118d"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C65"
         }
       ]
     },
@@ -2752,13 +3072,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.18",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: not enough information about the impact of the vulnerability on the application's functionality or data",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -2793,20 +3111,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library directly (check 1), but it is an indirect dependency of another library (check 1). We cannot determine if the attacker can reach the vulnerable part (check 3) or if a specific setting is needed to work (check 4) without more information. Therefore, we cannot decide if the vulnerability is exploitable or not."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "not enough information about the impact of the vulnerability on the application's functionality or data"
+          "name": "fyp:llm:explanation",
+          "value": "The vulnerability is not directly exploitable because the library is not used in the repo's own code. However, the vulnerability is a known issue and could be exploitable if the library is used indirectly or with a specific setting. Further investigation is needed to determine the risk."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "c837bf1706aaf267b7c19a3974a988972c94aa222a9ad981441f735b4a352499"
+          "value": "e8a1e370880ebe4a56d99784a9ef18e94a6d5b36618ecb763980d034bdafa761"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -2839,13 +3169,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.18",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: not enough information about the impact of the vulnerability on the application's functionality or data",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -2877,23 +3205,39 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "in_triage"
+          "value": "not_affected"
         },
         {
           "name": "fyp:llm:justification",
-          "value": "none"
+          "value": "code_not_present"
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "not enough information about the impact of the vulnerability on the application's functionality or data"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable tar library directly, but it is pulled in by another library (libxmljs -> @mapbox/node-pre-gyp -> tar)."
+        },
+        {
+          "name": "fyp:llm:explanation",
+          "value": "If the tar library is exploited, it could cause a process crash or allow an attacker to run commands on the server. To prevent this, ensure that the tar library is not used in the application, or configure the application to use a different library that is not vulnerable."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "933d00b9532af31a3652d6895145af3ce5013d8c83947a7b0c316ad7be48ff5a"
+          "value": "af945165ddbd7ac6a43c5883b669138d94d248f2a42ddd387daa039333b0cbf4"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -2926,13 +3270,13 @@
       ],
       "recommendation": "Upgrade ejs to 3.1.10",
       "analysis": {
-        "state": "exploitable",
+        "state": "in_triage",
         "response": [
           "update"
         ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in the package-lock.json file, indicating it is a direct production dependency, and the application imports the vulnerable package in one of its files (server.js).",
+        "detail": "[C57] ejs 'lacks pollution protection' only matters together with a second prototype-pollution bug. DVNA has other serious bugs (e.g. mathjs eval), so this cannot be ruled out from the code alone.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -2964,23 +3308,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo uses the ejs library, but we cannot determine if it uses the vulnerable part of the library. We also cannot determine if an attacker can reach the vulnerable part of the library. We need more information to decide if this vulnerability is exploitable."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in the package-lock.json file, indicating it is a direct production dependency, and the application imports the vulnerable package in one of its files (server.js)."
+          "name": "fyp:llm:explanation",
+          "value": "If this vulnerability is exploited, an attacker could run commands on the server or crash the app. To fix this, make sure the ejs library is updated to version 3.1.10 or higher."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "98b54ee006797df7cfc1b5bf8db3975afbcc2943a16a74990f1ae439a1846fb1"
+          "value": "34a7ad54d0268445b7dcf06a7cb8d503c66ccbdb1c89dbb7a7a3332e3f151a05"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "agreed with LLM"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C57"
         }
       ]
     },
@@ -3013,13 +3369,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.7",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in the package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs -> @mapbox/node-pre-gyp -> tar).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -3051,23 +3405,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) decided it, and the exact file and line used was not found in the repo's own code. Check 2 (VULNERABLE PART) is unclear because the repo does not use the library directly. Check 3 (ATTACKER CAN REACH IT) is unclear because the vulnerable part is in a library that is pulled in by another package, and the exact line where the attacker's data reaches the vulnerable part is not found. Check 4 (SPECIAL SETTING) is unclear because the setting is not present in the repo. The vulnerability is not exploitable without more information."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in the package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs -> @mapbox/node-pre-gyp -> tar)."
+          "name": "fyp:llm:explanation",
+          "value": "The dvna repo does not directly use the tar library, and the vulnerable part is in a library that is pulled in by another package. Without more information, it is unclear if the vulnerability can be exploited in this repo."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "0c508fb03bcd3be46f8f7e0e8062b358d6f4b719af180f825ee0593ec1044bf0"
+          "value": "f9a021773a4da9ddafea9c1fc5c7a570a9bb64b30357697730a255f2d1749e60"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -3100,13 +3466,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.7",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in the package-lock.json file, indicating it is a declared dependency, and the application uses it as an indirect dependency through another package (libxmljs).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -3138,23 +3502,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) and Check 2 (VULNERABLE PART) are YES, but Check 3 (ATTACKER CAN REACH IT) is unclear without more information about the framework's usage of the tar library. Check 4 (SPECIAL SETTING) is also unclear because the vulnerability requires a specific setting (hardlink path traversal) that is not present in the repo's settings."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in the package-lock.json file, indicating it is a declared dependency, and the application uses it as an indirect dependency through another package (libxmljs)."
+          "name": "fyp:llm:explanation",
+          "value": "The repo uses the tar library, but it's unclear if the vulnerable part is reachable by an attacker. The vulnerability requires a specific setting (hardlink path traversal) that is not present in the repo's settings, making it unclear if the vulnerability can be exploited."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "db132ef3051eb750889b87be277b56a601fb3c09103d3dce56743a3ad2466a79"
+          "value": "065a4e6c06e1424090d916d2ffe6d3ef35c87f6524dec0e2ee7dd2b2c3326f64"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -3187,13 +3563,13 @@
       ],
       "recommendation": "Upgrade sequelize to 6.28.1",
       "analysis": {
-        "state": "exploitable",
+        "state": "in_triage",
         "response": [
           "update"
         ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is available, but the application is using an outdated version (4.44.4) of sequelize, which is the vulnerable version. The application is also using the vulnerable package as a direct production dependency, and the vulnerable code is imported by the app's code in one file (models/index.js).",
+        "detail": "[C67] The advisory only says 'malicious queries' without a condition. User strings do reach where clauses (core/passport.js:14), so it cannot be ruled out from the code.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -3228,20 +3604,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerability requires a specific setting to work, which is the `host` setting. However, the `host` setting is turned on in the repo, as indicated by the line `var Sequelize = require("
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is available, but the application is using an outdated version (4.44.4) of sequelize, which is the vulnerable version. The application is also using the vulnerable package as a direct production dependency, and the vulnerable code is imported by the app's code in one file (models/index.js)."
+          "name": "fyp:llm:explanation",
+          "value": "If the `host` setting is not turned on, the vulnerability cannot be exploited. The repo's developers can fix this by turning off the `host` setting or updating the `host` setting to a secure value."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "c6f95b2e1e4381cb74abc079063d70dafa60e4f201a6124471b1da31eb94bad5"
+          "value": "4d14c16380cdeeac038bf749171bccb653d97010753f917a01bcbe70e0034384"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C67"
         }
       ]
     },
@@ -3274,13 +3662,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.19",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in the /package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs -> @mapbox/node-pre-gyp -> tar).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -3312,23 +3698,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) and Check 2 (VULNERABLE PART) are YES, but Check 3 (ATTACKER CAN REACH IT) is unclear and Check 4 (SPECIAL SETTING) is unclear. The repo uses the tar library, but it is not clear if the vulnerable `maxReadSize` function is reachable by an attacker."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in the /package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs -> @mapbox/node-pre-gyp -> tar)."
+          "name": "fyp:llm:explanation",
+          "value": "An attacker could potentially exhaust server resources and crash the app if they can reach the vulnerable `maxReadSize` function. However, it is unclear how the attacker would reach this function, and the repo does not have any settings that would enable the vulnerability."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "0d023f265f36f9660a927412ed97330891bb1efb9ecf60ac941958b332d63f4b"
+          "value": "d1ea7e030fff622a1b6e7b198130beea2ab4d1db4dbd8d584917a9f28e5cea48"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -3361,13 +3759,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.19",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: not enough information about the impact of the vulnerability on the application's functionality or data",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -3399,23 +3795,39 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "in_triage"
+          "value": "not_affected"
         },
         {
           "name": "fyp:llm:justification",
-          "value": "none"
+          "value": "code_not_present"
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "not enough information about the impact of the vulnerability on the application's functionality or data"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable `tar` library directly. It is only pulled in by another library (`libxmljs -> @mapbox/node-pre-gyp -> tar`), and there is no evidence that the vulnerable `maxReadSize` function is being used in the repo's own code."
+        },
+        {
+          "name": "fyp:llm:explanation",
+          "value": "If the vulnerable `tar` library is exploited, an attacker could potentially crash the server or exhaust its resources. To prevent this, ensure that the vulnerable `tar` library is not used in the repo, and consider updating to a version that fixes the vulnerability (e.g., `tar` version 7.5.19 or later)."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "e6babb9e9b7a2183f2b640e5498fd685ecc414855e6a1fefd1f08f1518af4629"
+          "value": "3a4c3c98ed0765d885e3b35c13ecdbdcdc71706a1b45813d646f1e5d3146c113"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -3448,13 +3860,11 @@
       ],
       "recommendation": "Upgrade validator to 13.15.22",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in /package-lock.json, indicating it's a production dependency, but the imported_by_app_code fact shows the app does not directly import the vulnerable package's code.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C66] sequelize only calls validator for validation rules written in the models; DVNA's models/ have none, so isURL/isLength are never run on user input.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -3486,23 +3896,39 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "in_triage"
+          "value": "not_affected"
         },
         {
           "name": "fyp:llm:justification",
-          "value": "none"
+          "value": "code_not_present"
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in /package-lock.json, indicating it's a production dependency, but the imported_by_app_code fact shows the app does not directly import the vulnerable package's code."
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library 'validator' version 10.11.0 directly. Although it is an indirect dependency of sequelize, the lines below clearly show that the library is not used in the repo's own code. Therefore, the vulnerability cannot be exploited through the repo's own code."
+        },
+        {
+          "name": "fyp:llm:explanation",
+          "value": "If the vulnerability is exploited, an attacker could potentially cause issues like data truncation or buffer overflows in other system components. To prevent this, ensure that the sequelize package is updated to a version that fixes the vulnerability, and consider updating the validator package to version 13.15.22 or higher."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "80dfd805fe03b3e99587bbb7ddc93cddc02c3742d142ae69117f97916e0aeaea"
+          "value": "c31ef0c5cc91dba6fc92f7b3e561075ad7aab364c9129abe587f80150417f3f5"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C66"
         }
       ]
     },
@@ -3535,13 +3961,11 @@
       ],
       "recommendation": "Upgrade sequelize to 6.37.4",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is available, but the application is using an older version of sequelize (4.44.4) that is not the latest version (6.37.4).",
+        "state": "not_affected",
+        "justification": "requires_environment",
+        "detail": "[C67] Only affects the Oracle database dialect. DVNA uses MySQL (config/db.js dialect: 'mysql').",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -3576,20 +4000,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerability requires the dialect to be set to `oracle` to be exploited. However, the repo's settings do not explicitly set the dialect to `oracle`. The line `models/index.js:14: dialect: config.dialect` only sets the dialect to the value of `config.dialect`, which is not explicitly set to `oracle` in the repo's settings. Therefore, the vulnerability is not exploitable without further configuration."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is available, but the application is using an older version of sequelize (4.44.4) that is not the latest version (6.37.4)."
+          "name": "fyp:llm:explanation",
+          "value": "If the repo's dialect is set to `oracle`, an attacker could inject arbitrary SQL expressions, potentially leading to SQL injection attacks. To fix this, the repo should explicitly set the dialect to `oracle` in its settings."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "535cf7013b856254454e931c22471c094edfd57808da4e82aa40db22cad68f73"
+          "value": "5eee55a95cf5988a3ecd56b152c9d35fde7854756d9fa7bef714f36726928fa8"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C67"
         }
       ]
     },
@@ -3622,13 +4058,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.21",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is described as uncatchable stack-overflow DoS via crafted long-path tar with member selection, implying that the vulnerable code is not directly reachable by the application's own code, but rather through an indirect dependency.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -3663,20 +4097,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library directly, but it is pulled in by another library (libxmljs -> @mapbox/node-pre-gyp -> tar). We cannot determine if the vulnerability can be exploited without more information about the framework's usage of the library."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is described as uncatchable stack-overflow DoS via crafted long-path tar with member selection, implying that the vulnerable code is not directly reachable by the application's own code, but rather through an indirect dependency."
+          "name": "fyp:llm:explanation",
+          "value": "The vulnerability cannot be exploited because the repo does not use the vulnerable library directly, but it is pulled in by another library. However, we cannot determine if the vulnerability can be exploited without more information about the framework's usage of the library."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "580fe1ae99f0e2c8f969315c9131e2786cd10d9c905fbdd2db203806aa252542"
+          "value": "6016f2c8044bbb68e1245b33264d3f2e0d31494728c30e7e401b20349b640d86"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -3709,13 +4155,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.21",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is in a package that is an indirect dependency (pulled in by another package), and the app's code does not import the vulnerable package directly. The package is also declared in the lock file scope of production, indicating it is a dependency of the app in production.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -3747,23 +4191,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library directly, but it is pulled in by another library (libxmljs -> @mapbox/node-pre-gyp -> tar). We cannot determine if the vulnerability can be exploited without more information about the framework's usage of the library."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is in a package that is an indirect dependency (pulled in by another package), and the app's code does not import the vulnerable package directly. The package is also declared in the lock file scope of production, indicating it is a dependency of the app in production."
+          "name": "fyp:llm:explanation",
+          "value": "The repo uses a library that has a known vulnerability, but it is not directly used in the repo's code. The vulnerability can be exploited if the framework uses the library in a way that allows an attacker to reach the vulnerable part. Further investigation is needed to determine if the vulnerability can be exploited."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "7c65dc026ad40e930718f86ca592f02e2bad7b4bf2aa8aa98ff08f780b963468"
+          "value": "b276939159378f148c18f0308addbfa1694b8e3b07064d945eb4014b015b9325"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -3796,13 +4252,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.10",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in the package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -3834,23 +4288,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) decided it, and the exact file and line used was libxmljs -> @mapbox/node-pre-gyp -> tar. Check 2 (VULNERABLE PART) decided it, and the exact file and line used was Unpack[STRIPABSOLUTEPATH]. Check 3 (ATTACKER CAN REACH IT) decided it, and the exact line used was `stripAbsolutePath()` in libxmljs -> @mapbox/node-pre-gyp -> tar. Check 4 (SPECIAL SETTING) decided it, and the exact line used was No settings lines found for this library."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in the package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs)."
+          "name": "fyp:llm:explanation",
+          "value": "The dvna repository uses a library that has a known vulnerability, but the vulnerability is not directly used in the repository's own code. An attacker could potentially exploit this vulnerability by sending a specially crafted tar archive to the server, which could lead to file overwrite attacks. The repository's settings for this library are not configured, so the vulnerability is not currently exploitable. Further investigation is needed to determine the full impact of this vulnerability on the repository."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "1896a9bc6d5de2044c54f54df8395c66d774aba1347000b9896b64c5f4fea9e9"
+          "value": "c8bf10cca24e51833157719033c0aa4725f01e1be1d5c43c63bd2166acd2a5ea"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -3883,13 +4349,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.10",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in the package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs -> @mapbox/node-pre-gyp -> tar).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -3921,23 +4385,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) decided it, and the exact file and line used was libxmljs -> @mapbox/node-pre-gyp -> tar. Check 2 (VULNERABLE PART) decided it, and the exact file and line used was the extraction logic in Unpack[STRIPABSOLUTEPATH]. Check 3 (ATTACKER CAN REACH IT) decided it, and the exact line that takes the attacker's data was not found. Check 4 (SPECIAL SETTING) decided it, and the exact setting that needs to be turned on was not found."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in the package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs -> @mapbox/node-pre-gyp -> tar)."
+          "name": "fyp:llm:explanation",
+          "value": "The repo uses the tar library, but it's not directly used in the repo's own code. The vulnerable part of the library is used in the extraction logic, but it's unclear if an attacker can reach it. The vulnerability requires a specific setting to work, but it's not turned on in the repo. If the setting is turned on, an attacker could potentially overwrite files outside the extraction directory."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "33ec1812330c473f5dfb68ce1fc48112fe9eb0b5ec043074d305101699c44203"
+          "value": "55020fbbafe3c686ac51e6d0b4f73007cfc7941a4df72762766e1b165cd72302"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -3970,13 +4446,11 @@
       ],
       "recommendation": "Upgrade qs to 6.14.1",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is only a dependency of the application, and the app's code does not import the vulnerable qs package directly. The fact that it's an indirect dependency and not imported by app code makes it unclear if the vulnerability can be reached by the application.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C73] qs 6.5.5 is only used by 'request' inside node-pre-gyp at install time. The running app parses requests with qs 6.16.1 (express/body-parser), which is not affected.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -4008,23 +4482,39 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "in_triage"
+          "value": "not_affected"
         },
         {
           "name": "fyp:llm:justification",
-          "value": "none"
+          "value": "code_not_present"
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is only a dependency of the application, and the app's code does not import the vulnerable qs package directly. The fact that it's an indirect dependency and not imported by app code makes it unclear if the vulnerability can be reached by the application."
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library qs version 6.5.5, as it is only pulled in by another library: express -> qs. The vulnerable code is not present in the repo's own code."
+        },
+        {
+          "name": "fyp:llm:explanation",
+          "value": "If the vulnerability is exploited, an attacker could potentially cause a denial-of-service (DoS) attack by manipulating the qs library. To prevent this, ensure that the express -> qs dependency is updated to a version that fixes the vulnerability, such as 6.14.1."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "2ef3bfcdd501238c785ef5f3dc6f918b01e31d4d6cc2e54fe1b9844c6b9000fb"
+          "value": "d3bb64fedd1a2db0c313f1336316f7f04a154ece50706a2870f2910a2141cee6"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C73"
         }
       ]
     },
@@ -4057,13 +4547,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.18",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in the /package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs -> @mapbox/node-pre-gyp -> tar).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -4095,23 +4583,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library directly, but it is an indirect dependency of another library. We cannot determine if the vulnerability can be exploited without more information about the other library's usage and configuration."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in the /package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs -> @mapbox/node-pre-gyp -> tar)."
+          "name": "fyp:llm:explanation",
+          "value": "The vulnerability is not directly exploitable because the repo does not use the tar library. However, the vulnerability is an indirect dependency of another library, and we cannot determine if it can be exploited without more information."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "2a88539fdbfcaaf721350141cb451ddb338efe0fa6e28a69353a27f01c76ac6a"
+          "value": "adf792b9d5b55b66df6aacd8a603ebf83bfb9ddca17bfb79f17a68b25ca46d80"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -4144,13 +4644,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.18",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in the package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -4182,23 +4680,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library directly, but it is pulled in by another library (libxmljs -> @mapbox/node-pre-gyp -> tar). We cannot determine if the attacker can reach the vulnerable part without more information about the framework's usage of the library."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in the package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs)."
+          "name": "fyp:llm:explanation",
+          "value": "The repo uses a library that has a known vulnerability, but it is not directly used in the repo's own code. An attacker could potentially exploit the vulnerability if the framework uses the library in a way that allows them to reach the vulnerable part, but we cannot confirm this without more information."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "023db9a5ef88ce0810d5c1c214b92fce78dfbd79d4c43d381dcf3f9be618a33e"
+          "value": "1df1336bf16b2bca8e7e2837658b7bf012c1c9813666908957213b321f1f2097"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -4231,13 +4741,13 @@
       ],
       "recommendation": "No fixed version available",
       "analysis": {
-        "state": "exploitable",
+        "state": "in_triage",
         "response": [
           "can_not_fix"
         ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is not available, indicating the vulnerability is still present in the latest version of libxmljs (0.19.10) and the application is using it as a direct production dependency.",
+        "detail": "[C68] A user's XML file is parsed (appHandler.js:235) and its nodes are walked, but whether entity_ref / entity_decl nodes (whose _ref crashes) appear with noent:true cannot be confirmed without a test.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -4272,20 +4782,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerable part of the library (libxmljs) is used in the repo, and an attacker can reach it through user input (req.files.products.data). However, the fix version is not available, and the setting `noblanks` is turned on in the repo's code (line 235 of core/appHandler.js). This setting may prevent the segmentation fault, but it does not address the underlying vulnerability. If the setting is turned off, the vulnerability could be exploited, potentially leading to a denial-of-service (DoS). An attacker could run commands on the server or crash the app if the setting is turned off."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is not available, indicating the vulnerability is still present in the latest version of libxmljs (0.19.10) and the application is using it as a direct production dependency."
+          "name": "fyp:llm:explanation",
+          "value": "If the setting `noblanks` is turned off, an attacker could exploit the vulnerability to crash the app or run commands on the server, potentially leading to a denial-of-service (DoS). The repo should turn off this setting to prevent exploitation."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "8da8ea42ee7d7206f91ba2c5c9ba5ab8b63fef9568cf53601086d12d0b0314ca"
+          "value": "8c59b6c13e0e66a4aa25b25788c67bf76dc70605a2b0fc171244b6b1ff90e6f9"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C68"
         }
       ]
     },
@@ -4318,13 +4840,11 @@
       ],
       "recommendation": "Upgrade qs to 6.16.0",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is only reachable via an indirect dependency (express -> qs), and there is no indication that the vulnerable code is executed by the app's own code.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C73] qs 6.5.5 is only used by 'request' inside node-pre-gyp at install time. The running app parses requests with qs 6.16.1 (express/body-parser), which is not affected.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -4359,20 +4879,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) decided it, and the exact file and line used was lib/stringify.js:1 (the line where the library is imported by express)."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is only reachable via an indirect dependency (express -> qs), and there is no indication that the vulnerable code is executed by the app's own code."
+          "name": "fyp:llm:explanation",
+          "value": "An attacker could trigger a denial of service by sending a specially crafted query string to the application, potentially causing it to crash or become unresponsive. To mitigate this vulnerability, ensure that the `plainObjects` option is set to `false` in the application's configuration."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "1496224bd5975fd9f9ec7ef371f917f85cf8cae8887b45112cd0ec50a3eff2fd"
+          "value": "2a501f06a35348266a72e4a2b8c9f24dbf6588e0037119b443052f3f38cffde3"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C73"
         }
       ]
     },
@@ -4405,13 +4937,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.3",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is an indirect dependency, and the application does not import the vulnerable package directly. The dependency chain is not fully known, making it unclear if the vulnerable code can be reached by the application.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -4446,20 +4976,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) and Check 2 (VULNERABLE PART) are NO, but Check 3 (ATTACKER CAN REACH IT) is YES. We cannot determine if the vulnerability is exploitable without knowing the exact setting (preservePaths) and its status."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is an indirect dependency, and the application does not import the vulnerable package directly. The dependency chain is not fully known, making it unclear if the vulnerable code can be reached by the application."
+          "name": "fyp:llm:explanation",
+          "value": "The repo uses the tar library, but it's not used in the repo's own code. The vulnerable part of the library is used, but we don't know if the attacker can reach it without knowing the setting (preservePaths) and its status."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "b87228fffaf25f250d9c5947d59c178ea38cac0c518eb4e57c967616497c8c1b"
+          "value": "d213efe2c8b7ab7a49080a58e7d5f57fc295f069dcd903084fa0dab9cc4a95b9"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -4492,13 +5034,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.3",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is an indirect dependency (pulled in by another package) and the app's code does not import the vulnerable package directly, but the vulnerable package is declared in the lock file scope (production) and is used by the running application (libxmljs -> @mapbox/node-pre-gyp -> tar).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -4530,23 +5070,39 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "not_affected"
         },
         {
           "name": "fyp:llm:justification",
-          "value": "none"
+          "value": "code_not_present"
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is an indirect dependency (pulled in by another package) and the app's code does not import the vulnerable package directly, but the vulnerable package is declared in the lock file scope (production) and is used by the running application (libxmljs -> @mapbox/node-pre-gyp -> tar)."
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable `tar` library directly. It is only pulled in by another library: libxmljs -> @mapbox/node-pre-gyp -> tar. Therefore, the vulnerability is not present in the repo's own code."
+        },
+        {
+          "name": "fyp:llm:explanation",
+          "value": "If the `tar` library is exploited, an attacker could potentially overwrite files on the server or crash the app. To prevent this, ensure that the `tar` library is not used in the repo, or configure the `preservePaths` setting to be true."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "09b601601441b5084f04ee80ee5a21af29e19234e3f9639f6ed5d89ab87e38cc"
+          "value": "988117b1d43c16cfc316705e05361f098dce0d951fd5c3ec3b3e8213981f1b63"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -4579,13 +5135,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.17",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: imported_by_app_code: no (not imported directly by the app's own code)",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -4620,20 +5174,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) and Check 2 (VULNERABLE PART) are NO, but Check 3 (ATTACKER CAN REACH IT) is YES. We cannot determine if the vulnerability is exploitable without knowing the exact setting required to work."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "imported_by_app_code: no (not imported directly by the app's own code)"
+          "name": "fyp:llm:explanation",
+          "value": "The repo uses the tar library, but it's not used directly in the code. An attacker could potentially reach the vulnerable part, but we don't know if the vulnerability is exploitable without knowing the repo's settings."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "6610511d1df8accec6c70d7e1206ee414ccaa69d7e77106f179a93c47b0c22e3"
+          "value": "cf3c6a044ce3a73f80790208b9f19c0ad7d1b8d51de724ba239b03de55471294"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -4666,13 +5232,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.17",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: not enough information about the impact of the vulnerability on the application's functionality or data",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -4707,20 +5271,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) is NO, because the repo's own code does not import the tar library directly. However, the framework (Express) may use the library behind the scenes. Check 2 (VULNERABLE PART) is also NO, because the repo does not use the tar library. Check 3 (ATTACKER CAN REACH IT) is uncertain, because we cannot determine if the attacker can reach the vulnerable part. Check 4 (SPECIAL SETTING) is uncertain, because we cannot determine if the vulnerability needs a specific setting to work. Therefore, we cannot conclude if the vulnerability is exploitable or not."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "not enough information about the impact of the vulnerability on the application's functionality or data"
+          "name": "fyp:llm:explanation",
+          "value": "The vulnerability is uncertain because we cannot determine if the attacker can reach the vulnerable part or if the vulnerability needs a specific setting to work. If the vulnerability is exploitable, an attacker could potentially run commands on the server or crash the app. To fix this, make sure to update the tar library to version 7.5.17 or later."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "bab4b33bd9f0856ddf0b76e408175e65a868a57e51f4a4356ca87108db19549f"
+          "value": "ee47323118449409f3ddad05fed078a5e595195810d2078ec4874ba5563e3467"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -4753,13 +5329,11 @@
       ],
       "recommendation": "Upgrade uuid to 11.1.1",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is described as a missing buffer bounds check in v3/v5/v6 when buf is provided, but the fact that the package is an indirect dependency (pulled in by another package) and not imported directly by the app's own code makes it unclear if the vulnerable code can be reached by the application.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C74] uuid 3.4.0 is used by sequelize for v1/v4 ids without a buffer argument; the vulnerable v3/v5/v6-with-buf path is never called.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -4794,20 +5368,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library directly, but it is pulled in by another library (sequelize -> uuid). The vulnerable part of the library (RangeError) is used in the affected code, but we cannot point to the exact line where the attacker's data reaches the vulnerable part. The EPSS score is 0.0035, indicating a low chance of attack in the next 30 days."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is described as a missing buffer bounds check in v3/v5/v6 when buf is provided, but the fact that the package is an indirect dependency (pulled in by another package) and not imported directly by the app's own code makes it unclear if the vulnerable code can be reached by the application."
+          "name": "fyp:llm:explanation",
+          "value": "The repo is not directly affected by the vulnerability, but it is possible that an attacker could exploit the vulnerability if the dependency is not properly configured or updated."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "25380c895eb146c0870535b4337bea49cc1f9f35fee369a8cc64c9df799ad58a"
+          "value": "866fb7d4c368a2b008258f0ceedbadb56d162e3e1d88e45b2df9c2ce0e121a62"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C74"
         }
       ]
     },
@@ -4840,13 +5426,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.8",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is only exploitable via a symlink chain, and there is no indication that the vulnerable package is directly imported by the app's code or used in a way that would allow the exploit to reach the running application.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -4881,20 +5465,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) and Check 2 (VULNERABLE PART) are YES, but Check 3 (ATTACKER CAN REACH IT) is unclear without more information about the framework's usage of the tar library. Additionally, Check 4 (SPECIAL SETTING) is unclear because the vulnerability requires a specific setting (STRIPABSOLUTEPATH) that is not present in the repo's settings."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is only exploitable via a symlink chain, and there is no indication that the vulnerable package is directly imported by the app's code or used in a way that would allow the exploit to reach the running application."
+          "name": "fyp:llm:explanation",
+          "value": "The repo uses the tar library, which has a known vulnerability. However, it's unclear if an attacker can reach the vulnerable part of the library without more information about the framework's usage. The repo does not have any settings that could enable the vulnerability."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "2a5b69a2c407a483230dcb44514d204e5baae7e142de18163a7f9e4d69af06c1"
+          "value": "38861b0ca32e78a8d3b0e574b71b3552c73358bb447a00aaad7174633599d427"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -4927,13 +5523,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.8",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in the package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs -> @mapbox/node-pre-gyp -> tar).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -4965,23 +5559,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) and Check 2 (VULNERABLE PART) are YES, but Check 3 (ATTACKER CAN REACH IT) is unclear and Check 4 (SPECIAL SETTING) is unclear. The repo uses the tar library, but it is not clear if the vulnerable part is reachable by an attacker."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in the package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs -> @mapbox/node-pre-gyp -> tar)."
+          "name": "fyp:llm:explanation",
+          "value": "If exploited, an attacker could read or write arbitrary files on the server. To mitigate this vulnerability, check the repo's settings and ensure that the tar library is not used in a way that allows an attacker to reach the vulnerable part."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "01c0a281c833b4107a42433d62139af9100760cdc1c5ead9e47d5de7853fe02a"
+          "value": "25d158de65d7b921b8d87919551b2c1a91f316f36f206bfd7aa1cfb7b51d7d2a"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -5014,13 +5620,11 @@
       ],
       "recommendation": "Upgrade validator to 13.15.20",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in /package-lock.json, indicating it's a production dependency, but the imported_by_app_code fact shows the app does not directly import the vulnerable code, suggesting it may not be reachable.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C66] sequelize only calls validator for validation rules written in the models; DVNA's models/ have none, so isURL/isLength are never run on user input.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -5055,20 +5659,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "We cannot determine if the vulnerability is exploitable because we cannot confirm if the vulnerable part of the library is used in the repo's code. The repo does not import the library directly, but it is pulled in by another library (sequelize -> validator), and we cannot confirm if the vulnerable function is used in that indirect dependency. We need more information to determine if the vulnerability is exploitable."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in /package-lock.json, indicating it's a production dependency, but the imported_by_app_code fact shows the app does not directly import the vulnerable code, suggesting it may not be reachable."
+          "name": "fyp:llm:explanation",
+          "value": "If the vulnerability is exploited, an attacker could run commands on the server, read private files, or crash the app. We need to investigate further to determine if the vulnerability is exploitable and how to fix it."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "1a9943880b52ae34789da4fa9be6e546a96b860fa161b39d1d43ad6ab7d24c34"
+          "value": "833be85f28e6fc250831778bb2d0208d8bcb04797444bb5bd797f2d232e9da23"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C66"
         }
       ]
     },
@@ -5101,13 +5717,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.11",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerable tar package is declared in the /package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs -> @mapbox/node-pre-gyp -> tar).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -5139,23 +5753,39 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "not_affected"
         },
         {
           "name": "fyp:llm:justification",
-          "value": "none"
+          "value": "code_not_present"
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerable tar package is declared in the /package-lock.json file, indicating it is a production dependency, and the application uses it indirectly through another package (libxmljs -> @mapbox/node-pre-gyp -> tar)."
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable tar library directly, but it is pulled in by another library (libxmljs -> @mapbox/node-pre-gyp -> tar)."
+        },
+        {
+          "name": "fyp:llm:explanation",
+          "value": "If the tar library is exploited, it could allow an attacker to overwrite files on the server, but the repo does not use the vulnerable library directly. To protect against this, ensure that the indirect dependency is also patched."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "2727a7a87a58a803d5fb4668ca172b3d366a4ba0ff787efb2cd46459e04a7af1"
+          "value": "b0084845f317233cd459ddfece9332d037bd63528dda30b70c941dfb60cf38a3"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -5188,13 +5818,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.11",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is declared in the /package-lock.json file, indicating it is a declared dependency, and the application uses it as an indirect dependency through another package (libxmljs).",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -5226,23 +5854,39 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "not_affected"
         },
         {
           "name": "fyp:llm:justification",
-          "value": "none"
+          "value": "code_not_present"
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is declared in the /package-lock.json file, indicating it is a declared dependency, and the application uses it as an indirect dependency through another package (libxmljs)."
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable tar library directly. It is only pulled in by another library: libxmljs -> @mapbox/node-pre-gyp -> tar. Therefore, the vulnerability cannot be exploited through the repo's own code."
+        },
+        {
+          "name": "fyp:llm:explanation",
+          "value": "If the vulnerable tar library is exploited, it will only affect the application that uses it, not the dvna repository. Users should ensure that any dependencies are updated to the latest version (7.5.11) to fix the vulnerability."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "3dd7fd7940939f0a57102682012eee12e27a85d9b7f183c106912032d51bc460"
+          "value": "5ba5d7e08d400f2535c347b1e297474c6abd0d627838938e22f51506b2e60547"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -5275,13 +5919,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.4",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: not enough information about the impact of the vulnerability on the application's functionality or data",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -5316,20 +5958,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library directly, but it is pulled in by another library (libxmljs -> @mapbox/node-pre-gyp -> tar). We cannot determine if the attacker can reach the vulnerable part without more information about the framework's usage of the library."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "not enough information about the impact of the vulnerability on the application's functionality or data"
+          "name": "fyp:llm:explanation",
+          "value": "An attacker could potentially exploit this vulnerability if the framework using the library also uses the vulnerable parts. However, without more information about the framework's usage, we cannot determine if the vulnerability is exploitable."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "0ff4dac6d9cd55864aefa0a275f1217cccafa14f90c654de20a2500bc61617af"
+          "value": "04a07be06341dd0c6f1bb284d5405df8eaacff8ce3a3cf1d2682894706c9c46c"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -5362,13 +6016,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.4",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is an indirect dependency (pulled in by another package) and the application does not import the vulnerable package directly, which makes it unclear if the vulnerability can be reached by the running application.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -5403,20 +6055,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 and 2 are YES, but Check 3 and 4 are unclear. The repo uses the library indirectly through libxmljs -> @mapbox/node-pre-gyp -> tar, but we cannot point to the exact line where the attacker's data reaches the vulnerable part. Additionally, we cannot determine if the vulnerability needs a specific setting to work or if that setting is turned on in the repo."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is an indirect dependency (pulled in by another package) and the application does not import the vulnerable package directly, which makes it unclear if the vulnerability can be reached by the running application."
+          "name": "fyp:llm:explanation",
+          "value": "The repo uses the tar library indirectly, but we cannot determine if the vulnerability can be exploited. Further investigation is needed to determine if the vulnerability can be reached and if the necessary setting is turned on."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "ca4e168a46030aeb8977fcaddcd23b9f2d059ff01a91e99c895173f2d9392e3c"
+          "value": "3189658e78093b9eaa2744a3dedc1c852869b102cffa6b5eefa21a64a4cb81c5"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -5449,13 +6113,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.16",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is an indirect dependency, and the application does not import the vulnerable package directly. The dependency chain is not fully known, making it unclear if the vulnerable code can be reached by the application.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -5490,20 +6152,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) and Check 2 (VULNERABLE PART) are NO, but Check 3 (ATTACKER CAN REACH IT) is YES. We cannot determine if the vulnerability needs a specific setting to work (Check 4) or if that setting is turned on in the repo. The repo's code does not use the vulnerable library, but another library pulls it in behind the scenes. Therefore, we cannot determine if the vulnerability is exploitable or not."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is an indirect dependency, and the application does not import the vulnerable package directly. The dependency chain is not fully known, making it unclear if the vulnerable code can be reached by the application."
+          "name": "fyp:llm:explanation",
+          "value": "The repo's code does not use the vulnerable library, but another library pulls it in behind the scenes. An attacker could potentially use the tar library to smuggle files into the application, but we cannot determine if the vulnerability is exploitable or not without more information."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "a020275391a0a78bc7a2b99a8f420b81fca2052d9f8558d9965c64d78adbb240"
+          "value": "8506363c0e17ee7aceabde4c59c7d85daf30a705f165d641ae2fbab07af78dcf"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -5536,13 +6210,11 @@
       ],
       "recommendation": "Upgrade tar to 7.5.16",
       "analysis": {
-        "state": "in_triage",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerability is an indirect dependency, and the application does not import the vulnerable package directly. The dependency chain is not fully known, making it unclear if the vulnerable code is executed by the application.",
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "[C58] tar 2.2.2 / 6.2.1 are only used by node-pre-gyp at install time. The running app never loads tar or extracts tar files.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -5577,20 +6249,32 @@
           "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "Check 1 (USED) and Check 2 (VULNERABLE PART) are NO, but Check 3 (ATTACKER CAN REACH IT) is YES. We cannot determine if the vulnerability needs a specific setting to work (Check 4) or if that setting is turned on in the repo."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerability is an indirect dependency, and the application does not import the vulnerable package directly. The dependency chain is not fully known, making it unclear if the vulnerable code is executed by the application."
+          "name": "fyp:llm:explanation",
+          "value": "The repo does not directly use the tar library, but another library it depends on uses it. An attacker could potentially send a crafted archive to the vulnerable part of the tar library, but we cannot determine if the vulnerability would work without a specific setting or if that setting is turned on in the repo."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "f7c09fb316c11c0dfbd0ae9cc4f28801e0e33bb788164d9873b79a3ad56d0167"
+          "value": "3ca37449ff6100388e20153073e3e9f6554b6e55aa83ab9632f850e205cae475"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C58"
         }
       ]
     },
@@ -5614,13 +6298,11 @@
       ],
       "recommendation": "Upgrade mysql2 to 3.22.0",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerable package is a direct production dependency, declared in the lock file scope, and not imported by the app's own code, indicating it is shipped with the application.",
+        "state": "not_affected",
+        "justification": "requires_environment",
+        "detail": "[C62] These need the attacker to control the MySQL server's replies (column names, field metadata, auth switch). DVNA connects to its own database from config/db.js.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -5648,23 +6330,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library directly, but the framework (Express) may use it behind the scenes. We cannot determine if the vulnerable part of the library is used or if an attacker can reach it without more information."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerable package is a direct production dependency, declared in the lock file scope, and not imported by the app's own code, indicating it is shipped with the application."
+          "name": "fyp:llm:explanation",
+          "value": "The repo uses Express, which may use the mysql2 library behind the scenes. We cannot determine if the vulnerable part of the library is used or if an attacker can reach it. Further investigation is needed to determine if the vulnerability is exploitable."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "5472a87ffaf0ee2d4e1503eccef6c93aec9f623d88ba3fbe88456de86e1da06f"
+          "value": "e98628a41190832eb0b21fd129e06992552c28e99a0bcce24dfe3835e1a4c196"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C62"
         }
       ]
     },
@@ -5688,13 +6382,11 @@
       ],
       "recommendation": "Upgrade mysql2 to 3.23.1",
       "analysis": {
-        "state": "exploitable",
-        "response": [
-          "update"
-        ],
-        "detail": "LLM suggestion, not reviewed by a person: The vulnerable package is a direct production dependency and is declared in the lock file, indicating it is shipped with the application. The fact that it is not imported directly by the app's own code does not preclude it from being executed by the application.",
+        "state": "not_affected",
+        "justification": "requires_configuration",
+        "detail": "[C62] Needs compress: true on the connection. config/db.js does not set compress.",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -5722,23 +6414,35 @@
         },
         {
           "name": "fyp:llm:state",
-          "value": "exploitable"
+          "value": "in_triage"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The repo does not use the vulnerable library (mysql2 version 1.7.0) directly, but the framework (Express) may use it behind the scenes. The lines below do not show the use of the vulnerable library, and we cannot point to the exact line where the attacker's data reaches the vulnerable part. Therefore, we cannot determine if the vulnerability is exploitable or not."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The vulnerable package is a direct production dependency and is declared in the lock file, indicating it is shipped with the application. The fact that it is not imported directly by the app's own code does not preclude it from being executed by the application."
+          "name": "fyp:llm:explanation",
+          "value": "The vulnerability is not exploitable because the repo does not use the vulnerable library directly. However, it is unclear if the framework (Express) uses the library behind the scenes, and we cannot determine this with the given information."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "ebbcd766c92c7b3faef821118b5ee3e6ea6ce3f0d08f1339e647573828275022"
+          "value": "d435bcdc61abdff913b2a6791057821bf7aacf6842e9c85031101785e4a47350"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "changed by reviewer"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C62"
         }
       ]
     },
@@ -5763,9 +6467,9 @@
         "response": [
           "update"
         ],
-        "detail": "LLM suggestion, not reviewed by a person: The fixed version is provided, indicating the vulnerability has been patched. The vulnerability is declared in the package-lock.json file, which is used to manage dependencies for the application, and the dependency is a direct production dependency, meaning it is shipped with the application.",
+        "detail": "[C59] fileUpload() is global (server.js:17), so any request with a very long filename of '.' characters slows the server for up to 30 s (DoS).",
         "firstIssued": "2026-11-13T08:31:07.184Z",
-        "lastUpdated": "2026-11-13T09:47:13.364Z"
+        "lastUpdated": "2026-11-27T13:57:27.015Z"
       },
       "affects": [
         {
@@ -5796,20 +6500,32 @@
           "value": "exploitable"
         },
         {
-          "name": "fyp:llm:justification",
-          "value": "none"
+          "name": "fyp:llm:detail",
+          "value": "The vulnerable part of the library (express-fileupload) is used in the repo, and an attacker can reach it through the fileUpload() function (line 17 of server.js). However, the fix version 1.1.6-alpha.6 requires a specific setting to be turned on (the 'uploadDir' option), which is currently turned off in the repo (line 7 of server.js). Therefore, the vulnerability is not exploitable without this configuration."
         },
         {
-          "name": "fyp:llm:reason",
-          "value": "The fixed version is provided, indicating the vulnerability has been patched. The vulnerability is declared in the package-lock.json file, which is used to manage dependencies for the application, and the dependency is a direct production dependency, meaning it is shipped with the application."
+          "name": "fyp:llm:explanation",
+          "value": "If the 'uploadDir' option is enabled, an attacker could potentially cause a Denial of Service by sending a large filename with '.' characters. To fix this, the 'uploadDir' option should be enabled in the server.js file."
+        },
+        {
+          "name": "fyp:llm:prompt_version",
+          "value": "4"
         },
         {
           "name": "fyp:llm:prompt_sha256",
-          "value": "c8e08f220588b7b85a5431a8b1c8db382f4531b0eac2532f7121d2bf1335bc71"
+          "value": "b8d62e8d3d657e6e53539b2b62a1a76abeee8a1310ae366ec2d02aaf4e33e31d"
         },
         {
           "name": "fyp:review:decision",
-          "value": "LLM only - not reviewed"
+          "value": "agreed with LLM"
+        },
+        {
+          "name": "fyp:review:by",
+          "value": "Fadiah (github.com/fadiahsyarah)"
+        },
+        {
+          "name": "fyp:review:code_check",
+          "value": "C59"
         }
       ]
     }

@@ -2,7 +2,7 @@
 const fs = require("fs");
 
 const COLS = ["rank", "priority", "vulnerability", "package", "version", "dependency_type", "lock_file_scope", "imported_by_app_code",
-  "llm_state", "llm_justification", "llm_reason", "decision", "final_state", "final_justification", "my_note"];
+  "llm_state", "llm_justification", "llm_reason", "llm_explanation", "decision", "final_state", "final_justification", "my_note"];
 
 function parse(text, sep) {
   const rows = [];

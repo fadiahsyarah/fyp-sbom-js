@@ -1,0 +1,1842 @@
+{
+  "repo": "juice-shop",
+  "prompt_version": 2,
+  "created": "2026-11-23T14:15:25.715Z",
+  "model": {
+    "name": "llama3.2:3b",
+    "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+    "ollama_version": "0.40.13",
+    "options": {
+      "temperature": 0,
+      "seed": 42,
+      "top_k": 1,
+      "num_ctx": 4096
+    }
+  },
+  "inputs": [
+    "output/juice-shop/vulnerabilities-step2.vex.cdx.json",
+    "output/juice-shop/sbom-step1.cdx.json",
+    "repos/juice-shop (code evidence)"
+  ],
+  "system_prompt": "You are a software security analyst. You write the VEX (Vulnerability Exploitability eXchange) analysis\nfor ONE known vulnerability in ONE npm package used by ONE Node.js application.\n\nYou are given three things, copied from the project's own files:\n1. ENRICHED FINDING: the vulnerability from the scan, with its severity, description, fixed version,\n   EPSS score (chance it is exploited anywhere in the next 30 days) and CISA KEV status (already exploited in real attacks).\n2. AFFECTED COMPONENT: the package and version from the application's SBOM.\n3. EVIDENCE FROM THE APPLICATION'S CODE: whether the application uses the package, where, and the code lines that use it.\n\nAnswer these questions from the evidence, in order:\nQ1. Is the package part of the running application (a production dependency)?\nQ2. Does the application's code, or a package it uses, call the vulnerable part of this package?\nQ3. Can user input (for example a web request) reach that call?\nQ4. Does the bug need a special setting or feature, and is it switched on?\n\nThen choose the state:\n- \"exploitable\": Q1 and Q2 are yes and Q3 is yes or likely.\n- \"not_affected\": the evidence shows Q1, Q2, Q3 or Q4 is no. Give a justification:\n  code_not_present (the vulnerable code is not shipped), code_not_reachable (shipped but never called),\n  requires_configuration, requires_dependency, requires_environment (needs something the app does not have),\n  protected_by_compiler, protected_at_runtime, protected_at_perimeter, protected_by_mitigating_control.\n- \"false_positive\": the installed version is not affected at all (the match is wrong).\n- \"in_triage\": the evidence is not enough to decide.\nUse \"none\" as justification unless the state is not_affected.\n\nRules:\n- Base the answer ONLY on the evidence given. Do not invent files or code.\n- A package that is not imported directly can still be used by another package the app uses (an indirect dependency).\n- A high EPSS score or a CISA KEV listing means attackers use this bug in general. It does not prove THIS application is affected.\n- response: \"update\" if a fixed version exists, \"workaround_available\" if there is no fix but the risk can be reduced, otherwise \"can_not_fix\".\n- detail: 1-2 technical sentences saying WHY, naming the file or fact you used.\n- explanation: 1-2 sentences in plain English for a non-technical reader: what could happen to this application.\n- action: 1 sentence in plain English: what the developer should do.\nAnswer only with the JSON object.",
+  "answer_schema": {
+    "type": "object",
+    "properties": {
+      "state": {
+        "type": "string",
+        "enum": [
+          "exploitable",
+          "not_affected",
+          "false_positive",
+          "in_triage"
+        ]
+      },
+      "justification": {
+        "type": "string",
+        "enum": [
+          "none",
+          "code_not_present",
+          "code_not_reachable",
+          "requires_configuration",
+          "requires_dependency",
+          "requires_environment",
+          "protected_by_compiler",
+          "protected_at_runtime",
+          "protected_at_perimeter",
+          "protected_by_mitigating_control"
+        ]
+      },
+      "response": {
+        "type": "string",
+        "enum": [
+          "update",
+          "workaround_available",
+          "can_not_fix"
+        ]
+      },
+      "detail": {
+        "type": "string"
+      },
+      "explanation": {
+        "type": "string"
+      },
+      "action": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "state",
+      "justification",
+      "response",
+      "detail",
+      "explanation",
+      "action"
+    ]
+  },
+  "results": [
+    {
+      "bom-ref": "vuln-1",
+      "id": "GHSA-35jh-r3h4-6jhm",
+      "rank": 1,
+      "component": {
+        "name": "lodash",
+        "version": "2.4.2",
+        "purl": "pkg:npm/lodash@2.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "finale-rest -> lodash",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "a1537bef5325a0ce903ae3041d899ca17cce425e6956161e9350c18bdefa6c05",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency pulled in by another package.",
+        "explanation": "The application may be vulnerable to the command injection in lodash, but it does not use the package directly, so it is not affected.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-2",
+      "id": "GHSA-8hfj-j24r-96c4",
+      "rank": 2,
+      "component": {
+        "name": "moment",
+        "version": "2.0.0",
+        "purl": "pkg:npm/moment@2.0.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "finale-rest -> moment",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "1b159e6f3d15d14d2402c313a1f2a3277cb216572a9ff8d9cfa17f2decb8f07c",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-3",
+      "id": "GHSA-87vv-r9j6-g5qv",
+      "rank": 3,
+      "component": {
+        "name": "moment",
+        "version": "2.0.0",
+        "purl": "pkg:npm/moment@2.0.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "finale-rest -> moment",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "f7beb3243f7b4f5d6ed9fb5cc1629b99119a9670cb2f8b17a2e6bc2f532ce0bb",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application may be vulnerable to the regular expression denial of service in the moment package, but it does not use the package directly. This means that the vulnerability may not be exploitable in this specific application.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-4",
+      "id": "GHSA-c7hr-j4mj-j2w6",
+      "rank": 4,
+      "component": {
+        "name": "jsonwebtoken",
+        "version": "0.1.0",
+        "purl": "pkg:npm/jsonwebtoken@0.1.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "jsonwebtoken",
+        "imported_by_app_code": "yes, in 4 file(s): lib/insecurity.ts, routes/authenticatedUsers.ts, routes/verify.ts, test/api/2fa.test.ts (test)"
+      },
+      "code": "--- lib/insecurity.ts\n   ...\n   9: import { type UserModel } from '@juice-shop/models/user'\n  10: import expressJwt from 'express-jwt'\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n   ...\n  18: import * as z85 from 'z85'\n  19: \n  20: export const publicKey = fs ? fs.readFileSync('encryptionkeys/jwt.pub', 'utf8') : 'placeholder-public-key'\n  21: const privateKey = '-----BEGIN RSA PRIVATE KEY-----\\r\\nMIICXAIBAAKBgQDNwqLEe9wgTXCbC7+RPdDbBbeqjdbs4kOPOIGzqLpXvJXlxxW8iMz0EaM4BKUqYsIa+ndv3NAn2RxCd5ubVdJJcX43z\n  22: \n  23: interface ResponseWithUser {\n   ...\n  52: export const isAuthorized = () => expressJwt(({ secret: publicKey }) as any)\n  53: export const denyAll = () => expressJwt({ secret: '' + Math.random() } as any)\n  54: export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h', algorithm: 'RS256' })\n  55: export const verify = (token: string) => token ? (jws.verify as ((token: string, secret: string) => boolean))(token, publicKey) : false\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n",
+      "prompt_sha256": "82705ba6f85e0f911aa47fe4c6230f16f5d1063c4fd661aa84c3e3715be87a4b",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package in its production code, but the fixed version exists.",
+        "explanation": "The application uses the vulnerable package in its production code, which means it is vulnerable to the verification bypass vulnerability. If the package is not updated to a fixed version, the application may be exploited.",
+        "action": "Update the package to version 4.2.2 or higher to fix the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-5",
+      "id": "GHSA-c7hr-j4mj-j2w6",
+      "rank": 5,
+      "component": {
+        "name": "jsonwebtoken",
+        "version": "0.4.0",
+        "purl": "pkg:npm/jsonwebtoken@0.4.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "jsonwebtoken",
+        "imported_by_app_code": "yes, in 4 file(s): lib/insecurity.ts, routes/authenticatedUsers.ts, routes/verify.ts, test/api/2fa.test.ts (test)"
+      },
+      "code": "--- lib/insecurity.ts\n   ...\n   9: import { type UserModel } from '@juice-shop/models/user'\n  10: import expressJwt from 'express-jwt'\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n   ...\n  18: import * as z85 from 'z85'\n  19: \n  20: export const publicKey = fs ? fs.readFileSync('encryptionkeys/jwt.pub', 'utf8') : 'placeholder-public-key'\n  21: const privateKey = '-----BEGIN RSA PRIVATE KEY-----\\r\\nMIICXAIBAAKBgQDNwqLEe9wgTXCbC7+RPdDbBbeqjdbs4kOPOIGzqLpXvJXlxxW8iMz0EaM4BKUqYsIa+ndv3NAn2RxCd5ubVdJJcX43z\n  22: \n  23: interface ResponseWithUser {\n   ...\n  52: export const isAuthorized = () => expressJwt(({ secret: publicKey }) as any)\n  53: export const denyAll = () => expressJwt({ secret: '' + Math.random() } as any)\n  54: export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h', algorithm: 'RS256' })\n  55: export const verify = (token: string) => token ? (jws.verify as ((token: string, secret: string) => boolean))(token, publicKey) : false\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n",
+      "prompt_sha256": "2f7c72e27370c8fc20dfd210cee0bc56638d6e43721bdb027556cfce04f1bcde",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package in its production code, but the fixed version exists.",
+        "explanation": "The application uses the vulnerable package in its production code, which means it is vulnerable to the verification bypass vulnerability. If the fixed version of the package is not updated, the application may be exploited.",
+        "action": "Update the package to version 4.2.2 or higher to fix the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-6",
+      "id": "GHSA-jf85-cpcp-j695",
+      "rank": 6,
+      "component": {
+        "name": "lodash",
+        "version": "2.4.2",
+        "purl": "pkg:npm/lodash@2.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "finale-rest -> lodash",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "d128a7128c5c824ccd4d3c57280f5bb813b099e2cbfa5bb661dc71b9cb117931",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the prototype pollution vulnerability in lodash.",
+        "action": "Review the dependency chain to ensure that the indirect dependency is not being used in a way that could be exploited."
+      }
+    },
+    {
+      "bom-ref": "vuln-7",
+      "id": "GHSA-446m-mv8f-q348",
+      "rank": 7,
+      "component": {
+        "name": "moment",
+        "version": "2.0.0",
+        "purl": "pkg:npm/moment@2.0.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "finale-rest -> moment",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "79e8b2ab4d98af68e004b9ecde38eeee3b11fa929ad93ecf0ade870876fe5bb1",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable moment package directly, and the affected version is not used in the application's code.",
+        "explanation": "The application may be vulnerable to a Regular Expression Denial of Service attack if it uses a vulnerable version of the moment package, but since the package is not imported directly, it is not affected.",
+        "action": "Check the dependency chain and ensure that the moment package is not pulled in by another package in the production environment."
+      }
+    },
+    {
+      "bom-ref": "vuln-8",
+      "id": "GHSA-pfrx-2q88-qq97",
+      "rank": 8,
+      "component": {
+        "name": "got",
+        "version": "8.3.2",
+        "purl": "pkg:npm/got@8.3.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "download -> got",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "2c822cfe663d4fd8bfca2bb22ecbfe49fde8126ed63db87bdce32f9687286f1b",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and it is an indirect dependency, which means it is pulled in by another package. The code that uses the package is not present in the application's code.",
+        "explanation": "The application is not directly affected by the vulnerability because it does not import the vulnerable package. However, if another package it uses is affected, it could potentially be exploited.",
+        "action": "Review the application's dependencies and ensure that all indirect dependencies are up-to-date."
+      }
+    },
+    {
+      "bom-ref": "vuln-9",
+      "id": "GHSA-fvqr-27wr-82fm",
+      "rank": 9,
+      "component": {
+        "name": "lodash",
+        "version": "2.4.2",
+        "purl": "pkg:npm/lodash@2.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "finale-rest -> lodash",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "50ae22a624b53ace464dd0b9f9dac5586ad50f37391c87260985c356e9a9c546",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency.",
+        "explanation": "The application may be vulnerable to a prototype pollution attack if it uses a package that indirectly depends on the vulnerable package.",
+        "action": "Review the dependency chain to ensure that the application is not using a package that indirectly depends on the vulnerable package."
+      }
+    },
+    {
+      "bom-ref": "vuln-10",
+      "id": "GHSA-rjqq-98f6-6j3r",
+      "rank": 10,
+      "component": {
+        "name": "sanitize-html",
+        "version": "1.4.2",
+        "purl": "pkg:npm/sanitize-html@1.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "sanitize-html",
+        "imported_by_app_code": "yes, in 2 file(s): lib/challengeUtils.ts, lib/insecurity.ts"
+      },
+      "code": "--- lib/challengeUtils.ts\n   ...\n   3: import colors from 'colors/safe'\n   4: import { type Server } from 'socket.io'\n   5: import sanitizeHtml from 'sanitize-html'\n   6: import { AllHtmlEntities as Entities } from 'html-entities'\n   7: \n   8: import { type ChallengeKey, ChallengeModel } from '../models/challenge'\n   ...\n  63:     key: challenge.key,\n  64:     name: challenge.name,\n  65:     challenge: challenge.name + ' (' + entities.decode(sanitizeHtml(challenge.description, { allowedTags: [], allowedAttributes: {} })) + ')',\n  66:     flag,\n  67:     hidden: !config.get('challenges.showSolvedNotifications'),\n  68:     isRestore,\n--- lib/insecurity.ts\n   ...\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n  15: import * as utils from './utils'\n  16: \n   ...\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n  58: export const sanitizeHtml = (html: string) => sanitizeHtmlLib(html)\n  59: export const sanitizeLegacy = (input = '') => input.replace(/<(?:\\w+)\\W+?[\\w]/gi, '')\n  60: export const sanitizeFilename = (filename: string) => sanitizeFilenameLib(filename)\n  61: export const sanitizeSecure = (html: string): string => {\n",
+      "prompt_sha256": "346d4bd7e2312ae0bc69d75f0316d686c2bb5a7919fa85aba5a742b2ef0ffb8e",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package in its production code, but the fixed version is available.",
+        "explanation": "The application's code uses the vulnerable package, but upgrading to the fixed version can patch the issue.",
+        "action": "Update the package to version 2.3.1 or higher to fix the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-11",
+      "id": "GHSA-mjxr-4v3x-q3m4",
+      "rank": 11,
+      "component": {
+        "name": "sanitize-html",
+        "version": "1.4.2",
+        "purl": "pkg:npm/sanitize-html@1.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "sanitize-html",
+        "imported_by_app_code": "yes, in 2 file(s): lib/challengeUtils.ts, lib/insecurity.ts"
+      },
+      "code": "--- lib/challengeUtils.ts\n   ...\n   3: import colors from 'colors/safe'\n   4: import { type Server } from 'socket.io'\n   5: import sanitizeHtml from 'sanitize-html'\n   6: import { AllHtmlEntities as Entities } from 'html-entities'\n   7: \n   8: import { type ChallengeKey, ChallengeModel } from '../models/challenge'\n   ...\n  63:     key: challenge.key,\n  64:     name: challenge.name,\n  65:     challenge: challenge.name + ' (' + entities.decode(sanitizeHtml(challenge.description, { allowedTags: [], allowedAttributes: {} })) + ')',\n  66:     flag,\n  67:     hidden: !config.get('challenges.showSolvedNotifications'),\n  68:     isRestore,\n--- lib/insecurity.ts\n   ...\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n  15: import * as utils from './utils'\n  16: \n   ...\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n  58: export const sanitizeHtml = (html: string) => sanitizeHtmlLib(html)\n  59: export const sanitizeLegacy = (input = '') => input.replace(/<(?:\\w+)\\W+?[\\w]/gi, '')\n  60: export const sanitizeFilename = (filename: string) => sanitizeFilenameLib(filename)\n  61: export const sanitizeSecure = (html: string): string => {\n",
+      "prompt_sha256": "1b605ad2b92b133e05e855a5d6675a6aa675bc15588cfc9565d786a02e6c8ed7",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The vulnerable code is not present in the shipped code, but the package is a direct production dependency and its code is used in the application.",
+        "explanation": "The application uses the sanitize-html package, which is vulnerable to improper input validation. However, the vulnerable code is not present in the shipped code, but the package is a direct production dependency and its code is used in the application.",
+        "action": "Update the application to use a fixed version of the sanitize-html package."
+      }
+    },
+    {
+      "bom-ref": "vuln-12",
+      "id": "GHSA-rc47-6667-2j5j",
+      "rank": 12,
+      "component": {
+        "name": "http-cache-semantics",
+        "version": "3.8.1",
+        "purl": "pkg:npm/http-cache-semantics@3.8.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "download -> got -> cacheable-request -> http-cache-semantics",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "ede3df293e9c3f50b64f41445a809405a8e9c552333977a3f38b729275233f02",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, but it is an indirect dependency pulled in by another package.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-13",
+      "id": "GHSA-cgfm-xwp7-2cvr",
+      "rank": 13,
+      "component": {
+        "name": "sanitize-html",
+        "version": "1.4.2",
+        "purl": "pkg:npm/sanitize-html@1.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "sanitize-html",
+        "imported_by_app_code": "yes, in 2 file(s): lib/challengeUtils.ts, lib/insecurity.ts"
+      },
+      "code": "--- lib/challengeUtils.ts\n   ...\n   3: import colors from 'colors/safe'\n   4: import { type Server } from 'socket.io'\n   5: import sanitizeHtml from 'sanitize-html'\n   6: import { AllHtmlEntities as Entities } from 'html-entities'\n   7: \n   8: import { type ChallengeKey, ChallengeModel } from '../models/challenge'\n   ...\n  63:     key: challenge.key,\n  64:     name: challenge.name,\n  65:     challenge: challenge.name + ' (' + entities.decode(sanitizeHtml(challenge.description, { allowedTags: [], allowedAttributes: {} })) + ')',\n  66:     flag,\n  67:     hidden: !config.get('challenges.showSolvedNotifications'),\n  68:     isRestore,\n--- lib/insecurity.ts\n   ...\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n  15: import * as utils from './utils'\n  16: \n   ...\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n  58: export const sanitizeHtml = (html: string) => sanitizeHtmlLib(html)\n  59: export const sanitizeLegacy = (input = '') => input.replace(/<(?:\\w+)\\W+?[\\w]/gi, '')\n  60: export const sanitizeFilename = (filename: string) => sanitizeFilenameLib(filename)\n  61: export const sanitizeSecure = (html: string): string => {\n",
+      "prompt_sha256": "89c60d36ae62c5a29e8afe77f085a3460109160eba4b2db4945e1a2a01b3177f",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The vulnerable version of sanitize-html is not used in the application's code. The application uses version 1.4.2, which is not vulnerable.",
+        "explanation": "The application uses a version of sanitize-html that is not vulnerable to the REDoS attack. The vulnerability exists in versions prior to 2.7.1.",
+        "action": "Update the application to use a version of sanitize-html that is not vulnerable to the REDoS attack."
+      }
+    },
+    {
+      "bom-ref": "vuln-14",
+      "id": "GHSA-4xc9-xhrj-v574",
+      "rank": 14,
+      "component": {
+        "name": "lodash",
+        "version": "2.4.2",
+        "purl": "pkg:npm/lodash@2.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "finale-rest -> lodash",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "d39794a50b3d304f68a2c5cf30d60217ade57ed036fb4d001f08562af8fbb5f2",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application may be vulnerable to the prototype pollution in lodash, but it does not use the package directly. This means that the vulnerability may not be exploited in this specific application.",
+        "action": "Review the dependency chain to ensure that the indirect dependency is not being used in a way that could exploit the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-15",
+      "id": "GHSA-xc6g-ggrc-qq4r",
+      "rank": 15,
+      "component": {
+        "name": "sanitize-html",
+        "version": "1.4.2",
+        "purl": "pkg:npm/sanitize-html@1.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "sanitize-html",
+        "imported_by_app_code": "yes, in 2 file(s): lib/challengeUtils.ts, lib/insecurity.ts"
+      },
+      "code": "--- lib/challengeUtils.ts\n   ...\n   3: import colors from 'colors/safe'\n   4: import { type Server } from 'socket.io'\n   5: import sanitizeHtml from 'sanitize-html'\n   6: import { AllHtmlEntities as Entities } from 'html-entities'\n   7: \n   8: import { type ChallengeKey, ChallengeModel } from '../models/challenge'\n   ...\n  63:     key: challenge.key,\n  64:     name: challenge.name,\n  65:     challenge: challenge.name + ' (' + entities.decode(sanitizeHtml(challenge.description, { allowedTags: [], allowedAttributes: {} })) + ')',\n  66:     flag,\n  67:     hidden: !config.get('challenges.showSolvedNotifications'),\n  68:     isRestore,\n--- lib/insecurity.ts\n   ...\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n  15: import * as utils from './utils'\n  16: \n   ...\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n  58: export const sanitizeHtml = (html: string) => sanitizeHtmlLib(html)\n  59: export const sanitizeLegacy = (input = '') => input.replace(/<(?:\\w+)\\W+?[\\w]/gi, '')\n  60: export const sanitizeFilename = (filename: string) => sanitizeFilenameLib(filename)\n  61: export const sanitizeSecure = (html: string): string => {\n",
+      "prompt_sha256": "994cac4d6e0927bce7d70fa1e06a1369422400025e70ce3d537cbac6f976ec6f",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package in its production code, but the fixed version exists.",
+        "explanation": "The application's code uses the vulnerable package, but upgrading to the fixed version can patch the issue.",
+        "action": "Update the 'sanitize-html' package to version 1.11.4 or higher."
+      }
+    },
+    {
+      "bom-ref": "vuln-16",
+      "id": "GHSA-6g6m-m6h5-w9gf",
+      "rank": 16,
+      "component": {
+        "name": "express-jwt",
+        "version": "0.1.3",
+        "purl": "pkg:npm/express-jwt@0.1.3",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "express-jwt",
+        "imported_by_app_code": "yes, in 1 file(s): lib/insecurity.ts"
+      },
+      "code": "--- lib/insecurity.ts\n   ...\n   8: import { type Request, type Response, type NextFunction } from 'express'\n   9: import { type UserModel } from '@juice-shop/models/user'\n  10: import expressJwt from 'express-jwt'\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n   ...\n  50: }\n  51: \n  52: export const isAuthorized = () => expressJwt(({ secret: publicKey }) as any)\n  53: export const denyAll = () => expressJwt({ secret: '' + Math.random() } as any)\n  54: export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h', algorithm: 'RS256' })\n  55: export const verify = (token: string) => token ? (jws.verify as ((token: string, secret: string) => boolean))(token, publicKey) : false\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n",
+      "prompt_sha256": "81abaac4a13bebe04c0498ddb3222f492b4e25a0370971d1b20f2e2e25e2f2b3",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package in a direct production dependency, but the fixed version is available.",
+        "explanation": "The application uses the vulnerable express-jwt package in its production code, but upgrading to the fixed version can prevent authorization bypass attacks.",
+        "action": "Update the express-jwt package to version 6.0.0 or higher."
+      }
+    },
+    {
+      "bom-ref": "vuln-17",
+      "id": "GHSA-rm97-x556-q36h",
+      "rank": 17,
+      "component": {
+        "name": "sanitize-html",
+        "version": "1.4.2",
+        "purl": "pkg:npm/sanitize-html@1.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "sanitize-html",
+        "imported_by_app_code": "yes, in 2 file(s): lib/challengeUtils.ts, lib/insecurity.ts"
+      },
+      "code": "--- lib/challengeUtils.ts\n   ...\n   3: import colors from 'colors/safe'\n   4: import { type Server } from 'socket.io'\n   5: import sanitizeHtml from 'sanitize-html'\n   6: import { AllHtmlEntities as Entities } from 'html-entities'\n   7: \n   8: import { type ChallengeKey, ChallengeModel } from '../models/challenge'\n   ...\n  63:     key: challenge.key,\n  64:     name: challenge.name,\n  65:     challenge: challenge.name + ' (' + entities.decode(sanitizeHtml(challenge.description, { allowedTags: [], allowedAttributes: {} })) + ')',\n  66:     flag,\n  67:     hidden: !config.get('challenges.showSolvedNotifications'),\n  68:     isRestore,\n--- lib/insecurity.ts\n   ...\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n  15: import * as utils from './utils'\n  16: \n   ...\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n  58: export const sanitizeHtml = (html: string) => sanitizeHtmlLib(html)\n  59: export const sanitizeLegacy = (input = '') => input.replace(/<(?:\\w+)\\W+?[\\w]/gi, '')\n  60: export const sanitizeFilename = (filename: string) => sanitizeFilenameLib(filename)\n  61: export const sanitizeSecure = (html: string): string => {\n",
+      "prompt_sha256": "ee1c84a0ecbf15ff448bcd8f0072d30fba6c8d03e3e054160be5282778609a9b",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package, but the fixed version exists. The application's code calls the vulnerable part of the package, but the EPSS score is low, indicating a low chance of exploitation. The CISA KEV status is false, indicating no known exploitation.",
+        "explanation": "The application uses the vulnerable package, but the fixed version exists. The application's code calls the vulnerable part of the package, but the EPSS score is low, indicating a low chance of exploitation. The CISA KEV status is false, indicating no known exploitation.",
+        "action": "Update the application to use the fixed version of the sanitize-html package."
+      }
+    },
+    {
+      "bom-ref": "vuln-18",
+      "id": "GHSA-8g4m-cjm2-96wq",
+      "rank": 18,
+      "component": {
+        "name": "notevil",
+        "version": "1.3.3",
+        "purl": "pkg:npm/notevil@1.3.3",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "notevil",
+        "imported_by_app_code": "yes, in 1 file(s): routes/b2bOrder.ts"
+      },
+      "code": "--- routes/b2bOrder.ts\n   ...\n   7: import { type Request, type Response, type NextFunction } from 'express'\n   8: // @ts-expect-error FIXME due to non-existing type definitions for notevil\n   9: import { eval as safeEval } from 'notevil'\n  10: \n  11: import * as challengeUtils from '../lib/challengeUtils'\n  12: import { challenges } from '../data/datacache'\n",
+      "prompt_sha256": "42b2e78db0735bdf91f3e3dd59d05fe78672c0dd595ae0bb2cc641a2a0ed7dcd",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the notevil package directly, but the vulnerable code is not present in the shipped code. The application's code calls the eval function from the notevil package, which is vulnerable to sandbox escape.",
+        "explanation": "The application's code uses the notevil package, which is vulnerable to sandbox escape. This means that if the package is not properly configured or updated, an attacker could potentially escape the sandbox and gain unauthorized access to the application.",
+        "action": "Update the notevil package to a version that fixes the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-19",
+      "id": "GHSA-3j7m-hmh3-9jmp",
+      "rank": 19,
+      "component": {
+        "name": "sanitize-html",
+        "version": "1.4.2",
+        "purl": "pkg:npm/sanitize-html@1.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "sanitize-html",
+        "imported_by_app_code": "yes, in 2 file(s): lib/challengeUtils.ts, lib/insecurity.ts"
+      },
+      "code": "--- lib/challengeUtils.ts\n   ...\n   3: import colors from 'colors/safe'\n   4: import { type Server } from 'socket.io'\n   5: import sanitizeHtml from 'sanitize-html'\n   6: import { AllHtmlEntities as Entities } from 'html-entities'\n   7: \n   8: import { type ChallengeKey, ChallengeModel } from '../models/challenge'\n   ...\n  63:     key: challenge.key,\n  64:     name: challenge.name,\n  65:     challenge: challenge.name + ' (' + entities.decode(sanitizeHtml(challenge.description, { allowedTags: [], allowedAttributes: {} })) + ')',\n  66:     flag,\n  67:     hidden: !config.get('challenges.showSolvedNotifications'),\n  68:     isRestore,\n--- lib/insecurity.ts\n   ...\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n  15: import * as utils from './utils'\n  16: \n   ...\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n  58: export const sanitizeHtml = (html: string) => sanitizeHtmlLib(html)\n  59: export const sanitizeLegacy = (input = '') => input.replace(/<(?:\\w+)\\W+?[\\w]/gi, '')\n  60: export const sanitizeFilename = (filename: string) => sanitizeFilenameLib(filename)\n  61: export const sanitizeSecure = (html: string): string => {\n",
+      "prompt_sha256": "656776b20f90fb43d4691799ca8bafd43115b37cd54c75336c623678cdc35ff8",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package in its production code, but the fixed version is available.",
+        "explanation": "The application's code uses the vulnerable package, but the fixed version is available, which means the developer can update the package to fix the vulnerability.",
+        "action": "Update the package to version 1.4.3 or higher to fix the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-20",
+      "id": "GHSA-hrh2-vp3x-79xf",
+      "rank": 20,
+      "component": {
+        "name": "decompress",
+        "version": "4.2.1",
+        "purl": "pkg:npm/decompress@4.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "download -> decompress",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "9ed92a93f1fdac423bb4c4219e1feb510c01eccc485c3d9c260c3d07256a05a7",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the decompress package directly, and the affected version is not used in the application's code.",
+        "explanation": "The application may be vulnerable to a path traversal attack if it uses a version of the decompress package that is affected by the CVE-2026-101894 vulnerability. However, since the application does not import the package directly, it is not affected.",
+        "action": "Review the application's dependency chain to ensure that the decompress package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-21",
+      "id": "GHSA-hjrf-2m68-5959",
+      "rank": 21,
+      "component": {
+        "name": "jsonwebtoken",
+        "version": "0.1.0",
+        "purl": "pkg:npm/jsonwebtoken@0.1.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "jsonwebtoken",
+        "imported_by_app_code": "yes, in 4 file(s): lib/insecurity.ts, routes/authenticatedUsers.ts, routes/verify.ts, test/api/2fa.test.ts (test)"
+      },
+      "code": "--- lib/insecurity.ts\n   ...\n   9: import { type UserModel } from '@juice-shop/models/user'\n  10: import expressJwt from 'express-jwt'\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n   ...\n  18: import * as z85 from 'z85'\n  19: \n  20: export const publicKey = fs ? fs.readFileSync('encryptionkeys/jwt.pub', 'utf8') : 'placeholder-public-key'\n  21: const privateKey = '-----BEGIN RSA PRIVATE KEY-----\\r\\nMIICXAIBAAKBgQDNwqLEe9wgTXCbC7+RPdDbBbeqjdbs4kOPOIGzqLpXvJXlxxW8iMz0EaM4BKUqYsIa+ndv3NAn2RxCd5ubVdJJcX43z\n  22: \n  23: interface ResponseWithUser {\n   ...\n  52: export const isAuthorized = () => expressJwt(({ secret: publicKey }) as any)\n  53: export const denyAll = () => expressJwt({ secret: '' + Math.random() } as any)\n  54: export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h', algorithm: 'RS256' })\n  55: export const verify = (token: string) => token ? (jws.verify as ((token: string, secret: string) => boolean))(token, publicKey) : false\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n",
+      "prompt_sha256": "c40334e2d7bd1aa362ed1a243021028d5d927e10918a48a0a65fa2923572b204",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package in its production code, but the fixed version exists.",
+        "explanation": "The application uses the vulnerable package in its production code, which could lead to Forgeable Public/Private Tokens from RSA to HMAC.",
+        "action": "Update the application to use a fixed version of the jsonwebtoken package."
+      }
+    },
+    {
+      "bom-ref": "vuln-22",
+      "id": "GHSA-hjrf-2m68-5959",
+      "rank": 22,
+      "component": {
+        "name": "jsonwebtoken",
+        "version": "0.4.0",
+        "purl": "pkg:npm/jsonwebtoken@0.4.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "jsonwebtoken",
+        "imported_by_app_code": "yes, in 4 file(s): lib/insecurity.ts, routes/authenticatedUsers.ts, routes/verify.ts, test/api/2fa.test.ts (test)"
+      },
+      "code": "--- lib/insecurity.ts\n   ...\n   9: import { type UserModel } from '@juice-shop/models/user'\n  10: import expressJwt from 'express-jwt'\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n   ...\n  18: import * as z85 from 'z85'\n  19: \n  20: export const publicKey = fs ? fs.readFileSync('encryptionkeys/jwt.pub', 'utf8') : 'placeholder-public-key'\n  21: const privateKey = '-----BEGIN RSA PRIVATE KEY-----\\r\\nMIICXAIBAAKBgQDNwqLEe9wgTXCbC7+RPdDbBbeqjdbs4kOPOIGzqLpXvJXlxxW8iMz0EaM4BKUqYsIa+ndv3NAn2RxCd5ubVdJJcX43z\n  22: \n  23: interface ResponseWithUser {\n   ...\n  52: export const isAuthorized = () => expressJwt(({ secret: publicKey }) as any)\n  53: export const denyAll = () => expressJwt({ secret: '' + Math.random() } as any)\n  54: export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h', algorithm: 'RS256' })\n  55: export const verify = (token: string) => token ? (jws.verify as ((token: string, secret: string) => boolean))(token, publicKey) : false\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n",
+      "prompt_sha256": "b5477ca65c496a3a5a35563f77dc190ec27dbf78fea45ae15383c93208c18254",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The vulnerable package version 0.4.0 is a direct production dependency, but the application uses version 0.4.0 which is not vulnerable.",
+        "explanation": "The application uses a vulnerable version of the jsonwebtoken package, but the vulnerability is fixed in version 9.0.0.",
+        "action": "Update the package to version 9.0.0 or higher to fix the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-23",
+      "id": "GHSA-mp2f-45pm-3cg9",
+      "rank": 23,
+      "component": {
+        "name": "decompress",
+        "version": "4.2.1",
+        "purl": "pkg:npm/decompress@4.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "download -> decompress",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "981d456dc49ca7b181d94b3ab754a53d883666bf8894b95097e43822ee9f676b",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the decompress package directly, and the affected version is not used in the application's code.",
+        "explanation": "The application may be vulnerable to a security issue if it uses a different version of the decompress package, but the current version is not used.",
+        "action": "Review the application's dependencies and consider updating to a different version of the decompress package if necessary."
+      }
+    },
+    {
+      "bom-ref": "vuln-24",
+      "id": "GHSA-w8wr-v893-vjvp",
+      "rank": 24,
+      "component": {
+        "name": "tar",
+        "version": "6.2.1",
+        "purl": "pkg:npm/tar@6.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "sqlite3 -> tar",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "a2ff4fbb23a817b805979b73efe8f040d694fc030df8ed958017b73d6584c345",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, but it is an indirect dependency through another package (sqlite3).",
+        "explanation": "The application is not directly using the tar package, so it is not vulnerable to the node-tar process crash via PAX numeric path type confusion.",
+        "action": "Review the dependency chain to ensure that the tar package is not being used indirectly in a way that could introduce the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-25",
+      "id": "GHSA-xwcq-pm8m-c4vf",
+      "rank": 25,
+      "component": {
+        "name": "crypto-js",
+        "version": "3.3.0",
+        "purl": "pkg:npm/crypto-js@3.3.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "pdfkit -> crypto-js",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "7713a42388277d413e0e0df0b273dc6e5a5eeab53b3af72f19d9cbc3adee0955",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, but it uses an indirect dependency through another package (pdfkit).",
+        "explanation": "The application's code does not directly import the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure that the indirect dependency is not used in the application."
+      }
+    },
+    {
+      "bom-ref": "vuln-26",
+      "id": "GHSA-34x7-hfp2-rc4v",
+      "rank": 26,
+      "component": {
+        "name": "tar",
+        "version": "6.2.1",
+        "purl": "pkg:npm/tar@6.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "sqlite3 -> tar",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "af3c48388e0d958e04e80eed450bbf3288d012b64f052e0b0cd510494a9fbcf1",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable tar package directly, but it is an indirect dependency through another package (sqlite3).",
+        "explanation": "The application is not directly vulnerable to the tar package's hardlink path traversal issue because it does not import the package directly.",
+        "action": "Review the dependency chain to ensure that the vulnerable tar package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-27",
+      "id": "GHSA-23hp-3jrh-7fpw",
+      "rank": 27,
+      "component": {
+        "name": "tar",
+        "version": "6.2.1",
+        "purl": "pkg:npm/tar@6.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "sqlite3 -> tar",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "d4468555a25390644458c56ba52bed9df7d72c7b9ad352999c2ad83d8c735710",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable tar package directly, but it is an indirect dependency through another package (sqlite3).",
+        "explanation": "The application is not directly vulnerable to the tar package's decompression/parse DoS via unlimited input, as it does not import the package directly.",
+        "action": "Review the dependency chain to ensure the vulnerable tar package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-28",
+      "id": "GHSA-3ppc-4f35-3m26",
+      "rank": 28,
+      "component": {
+        "name": "minimatch",
+        "version": "3.0.5",
+        "purl": "pkg:npm/minimatch@3.0.5",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "glob -> minimatch",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "26af40378deb3e4163816360cfa43d2516129146b2152c441787ec311b78de24",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimatch directly, but it is an indirect dependency pulled in by another package. The vulnerable code is not present in the application's shipped code.",
+        "explanation": "The application is not directly affected by the minimatch vulnerability because it does not import the package directly. However, if another package it uses is vulnerable, it could potentially be affected.",
+        "action": "Review the application's dependencies and ensure that no other packages are vulnerable to this issue."
+      }
+    },
+    {
+      "bom-ref": "vuln-29",
+      "id": "GHSA-7r86-cg39-jmmj",
+      "rank": 29,
+      "component": {
+        "name": "minimatch",
+        "version": "3.0.5",
+        "purl": "pkg:npm/minimatch@3.0.5",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "glob -> minimatch",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "90af4f0c11f17edfab06b21570d4457ecb18be016fc23259cdf4c506cbb862f2",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimatch directly, but it is an indirect dependency pulled in by another package. The code that uses minimatch is not present in the application's code.",
+        "explanation": "The application is not directly using minimatch, so it is not vulnerable to the ReDoS attack. However, if another package it depends on is vulnerable, it may be affected indirectly.",
+        "action": "Review the application's dependencies and ensure that no other packages are vulnerable to the ReDoS attack."
+      }
+    },
+    {
+      "bom-ref": "vuln-30",
+      "id": "GHSA-qwph-4952-7xr6",
+      "rank": 30,
+      "component": {
+        "name": "jsonwebtoken",
+        "version": "0.1.0",
+        "purl": "pkg:npm/jsonwebtoken@0.1.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "jsonwebtoken",
+        "imported_by_app_code": "yes, in 4 file(s): lib/insecurity.ts, routes/authenticatedUsers.ts, routes/verify.ts, test/api/2fa.test.ts (test)"
+      },
+      "code": "--- lib/insecurity.ts\n   ...\n   9: import { type UserModel } from '@juice-shop/models/user'\n  10: import expressJwt from 'express-jwt'\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n   ...\n  18: import * as z85 from 'z85'\n  19: \n  20: export const publicKey = fs ? fs.readFileSync('encryptionkeys/jwt.pub', 'utf8') : 'placeholder-public-key'\n  21: const privateKey = '-----BEGIN RSA PRIVATE KEY-----\\r\\nMIICXAIBAAKBgQDNwqLEe9wgTXCbC7+RPdDbBbeqjdbs4kOPOIGzqLpXvJXlxxW8iMz0EaM4BKUqYsIa+ndv3NAn2RxCd5ubVdJJcX43z\n  22: \n  23: interface ResponseWithUser {\n   ...\n  52: export const isAuthorized = () => expressJwt(({ secret: publicKey }) as any)\n  53: export const denyAll = () => expressJwt({ secret: '' + Math.random() } as any)\n  54: export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h', algorithm: 'RS256' })\n  55: export const verify = (token: string) => token ? (jws.verify as ((token: string, secret: string) => boolean))(token, publicKey) : false\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n",
+      "prompt_sha256": "c3e4c404c7bd31f5278a3947f8fe5fff8ec0f698205c86585a4ba0eb2ce912a7",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package in its production code, but the fixed version exists.",
+        "explanation": "The application uses the vulnerable package in its production code, which means it is a production dependency. However, the fixed version of the package exists, which means an update can be applied to fix the vulnerability.",
+        "action": "Update the application to use the fixed version of the jsonwebtoken package."
+      }
+    },
+    {
+      "bom-ref": "vuln-31",
+      "id": "GHSA-qwph-4952-7xr6",
+      "rank": 31,
+      "component": {
+        "name": "jsonwebtoken",
+        "version": "0.4.0",
+        "purl": "pkg:npm/jsonwebtoken@0.4.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "jsonwebtoken",
+        "imported_by_app_code": "yes, in 4 file(s): lib/insecurity.ts, routes/authenticatedUsers.ts, routes/verify.ts, test/api/2fa.test.ts (test)"
+      },
+      "code": "--- lib/insecurity.ts\n   ...\n   9: import { type UserModel } from '@juice-shop/models/user'\n  10: import expressJwt from 'express-jwt'\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n   ...\n  18: import * as z85 from 'z85'\n  19: \n  20: export const publicKey = fs ? fs.readFileSync('encryptionkeys/jwt.pub', 'utf8') : 'placeholder-public-key'\n  21: const privateKey = '-----BEGIN RSA PRIVATE KEY-----\\r\\nMIICXAIBAAKBgQDNwqLEe9wgTXCbC7+RPdDbBbeqjdbs4kOPOIGzqLpXvJXlxxW8iMz0EaM4BKUqYsIa+ndv3NAn2RxCd5ubVdJJcX43z\n  22: \n  23: interface ResponseWithUser {\n   ...\n  52: export const isAuthorized = () => expressJwt(({ secret: publicKey }) as any)\n  53: export const denyAll = () => expressJwt({ secret: '' + Math.random() } as any)\n  54: export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h', algorithm: 'RS256' })\n  55: export const verify = (token: string) => token ? (jws.verify as ((token: string, secret: string) => boolean))(token, publicKey) : false\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n",
+      "prompt_sha256": "4e7c93f543a68486dc4df525dbad47b655e36120ee8569c5b751289adc6d2ef9",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package in its production code, but the fixed version is available.",
+        "explanation": "The application uses the vulnerable jsonwebtoken package in its production code, which could be exploited if an attacker can manipulate the JWT token.",
+        "action": "Update the package to version 9.0.0 or higher to fix the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-32",
+      "id": "GHSA-ch52-4w7c-c8xp",
+      "rank": 32,
+      "component": {
+        "name": "http-cache-semantics",
+        "version": "3.8.1",
+        "purl": "pkg:npm/http-cache-semantics@3.8.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "download -> got -> cacheable-request -> http-cache-semantics",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "2932ba9a2d2a1686afc6a217cc2fb91c188908ea053f8a4ed63c4e178cb69fd1",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application may be vulnerable to a cross-site scripting (XSS) attack if it uses the http-cache-semantics package, but the evidence does not show that the application uses the package directly.",
+        "action": "Review the application's code to ensure it does not use the http-cache-semantics package indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-33",
+      "id": "GHSA-rg76-677x-56q9",
+      "rank": 33,
+      "component": {
+        "name": "crypto-js",
+        "version": "3.3.0",
+        "purl": "pkg:npm/crypto-js@3.3.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "pdfkit -> crypto-js",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "4ed73838cb856f1a9355227312f5ad256e0a6acbe070c49498e776c050bc7a55",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The application's code does not use the vulnerable package.",
+        "explanation": "The application may be vulnerable to this exploit if it uses a different version of the crypto-js package that is not affected, but the evidence does not show that the application uses the vulnerable package.",
+        "action": "Review the dependency chain and ensure that the application uses a version of crypto-js that is not affected by the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-34",
+      "id": "GHSA-r292-9mhp-454m",
+      "rank": 34,
+      "component": {
+        "name": "tar",
+        "version": "6.2.1",
+        "purl": "pkg:npm/tar@6.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "sqlite3 -> tar",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "7d51f56b6d021cde979176ccdfe791153483b4874d0180a848890554740562ca",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, but it is an indirect dependency through another package (sqlite3).",
+        "explanation": "The application is not directly vulnerable to the tar package's uncontrolled recursion issue, as it is not importing the package directly.",
+        "action": "Review the dependency chain to ensure that the tar package is not being used indirectly in the application."
+      }
+    },
+    {
+      "bom-ref": "vuln-35",
+      "id": "GHSA-23c5-xmqv-rm74",
+      "rank": 35,
+      "component": {
+        "name": "minimatch",
+        "version": "3.0.5",
+        "purl": "pkg:npm/minimatch@3.0.5",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "glob -> minimatch",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "b2171ef5dffa19ea9dc49042e3959f533365a289350bfb9d8e77de568094908f",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import minimatch directly, but it is an indirect dependency pulled in by another package. The code that uses minimatch is not present in the application's own code.",
+        "explanation": "The application is not directly affected by the minimatch vulnerability because it does not import the package directly. However, if the indirect dependency is used, it could potentially introduce the vulnerability.",
+        "action": "Review the dependency chain to ensure that minimatch is not being used indirectly and consider updating to a fixed version if necessary."
+      }
+    },
+    {
+      "bom-ref": "vuln-36",
+      "id": "GHSA-h39j-r5qq-r9mm",
+      "rank": 36,
+      "component": {
+        "name": "decompress",
+        "version": "4.2.1",
+        "purl": "pkg:npm/decompress@4.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "download -> decompress",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "b505a3097e0951ec47f13012f7e4efe07a7f6448385a1bbef627ff841fcc474c",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the decompress package directly, and the affected version is not used in the application's code.",
+        "explanation": "The application may be vulnerable to the Zip Slip vulnerability if it uses a different version of the decompress package, but the evidence does not show that it does.",
+        "action": "Check the application's dependencies and update to a fixed version of the decompress package if necessary."
+      }
+    },
+    {
+      "bom-ref": "vuln-37",
+      "id": "GHSA-8cf7-32gw-wr33",
+      "rank": 37,
+      "component": {
+        "name": "jsonwebtoken",
+        "version": "0.1.0",
+        "purl": "pkg:npm/jsonwebtoken@0.1.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "jsonwebtoken",
+        "imported_by_app_code": "yes, in 4 file(s): lib/insecurity.ts, routes/authenticatedUsers.ts, routes/verify.ts, test/api/2fa.test.ts (test)"
+      },
+      "code": "--- lib/insecurity.ts\n   ...\n   9: import { type UserModel } from '@juice-shop/models/user'\n  10: import expressJwt from 'express-jwt'\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n   ...\n  18: import * as z85 from 'z85'\n  19: \n  20: export const publicKey = fs ? fs.readFileSync('encryptionkeys/jwt.pub', 'utf8') : 'placeholder-public-key'\n  21: const privateKey = '-----BEGIN RSA PRIVATE KEY-----\\r\\nMIICXAIBAAKBgQDNwqLEe9wgTXCbC7+RPdDbBbeqjdbs4kOPOIGzqLpXvJXlxxW8iMz0EaM4BKUqYsIa+ndv3NAn2RxCd5ubVdJJcX43z\n  22: \n  23: interface ResponseWithUser {\n   ...\n  52: export const isAuthorized = () => expressJwt(({ secret: publicKey }) as any)\n  53: export const denyAll = () => expressJwt({ secret: '' + Math.random() } as any)\n  54: export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h', algorithm: 'RS256' })\n  55: export const verify = (token: string) => token ? (jws.verify as ((token: string, secret: string) => boolean))(token, publicKey) : false\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n",
+      "prompt_sha256": "e188dff28bb8b68964a0e8ac05d5d328db3217730e515ff08e22997752a2e3b9",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package in its production code, but the fixed version is available.",
+        "explanation": "The application uses the vulnerable package in its production code, which means it is vulnerable to the exploit.",
+        "action": "Update the package to version 9.0.0 or higher to fix the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-38",
+      "id": "GHSA-8cf7-32gw-wr33",
+      "rank": 38,
+      "component": {
+        "name": "jsonwebtoken",
+        "version": "0.4.0",
+        "purl": "pkg:npm/jsonwebtoken@0.4.0",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "jsonwebtoken",
+        "imported_by_app_code": "yes, in 4 file(s): lib/insecurity.ts, routes/authenticatedUsers.ts, routes/verify.ts, test/api/2fa.test.ts (test)"
+      },
+      "code": "--- lib/insecurity.ts\n   ...\n   9: import { type UserModel } from '@juice-shop/models/user'\n  10: import expressJwt from 'express-jwt'\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n   ...\n  18: import * as z85 from 'z85'\n  19: \n  20: export const publicKey = fs ? fs.readFileSync('encryptionkeys/jwt.pub', 'utf8') : 'placeholder-public-key'\n  21: const privateKey = '-----BEGIN RSA PRIVATE KEY-----\\r\\nMIICXAIBAAKBgQDNwqLEe9wgTXCbC7+RPdDbBbeqjdbs4kOPOIGzqLpXvJXlxxW8iMz0EaM4BKUqYsIa+ndv3NAn2RxCd5ubVdJJcX43z\n  22: \n  23: interface ResponseWithUser {\n   ...\n  52: export const isAuthorized = () => expressJwt(({ secret: publicKey }) as any)\n  53: export const denyAll = () => expressJwt({ secret: '' + Math.random() } as any)\n  54: export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h', algorithm: 'RS256' })\n  55: export const verify = (token: string) => token ? (jws.verify as ((token: string, secret: string) => boolean))(token, publicKey) : false\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n",
+      "prompt_sha256": "3c039674ed0a454115f8fde7f57dea56459499f594a66e8b4e99daa283b0fc91",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package in its production code, but the fixed version is available.",
+        "explanation": "The application uses the vulnerable package in its production code, which means it is a production dependency. However, the fixed version of the package is available, which can be updated to patch the vulnerability.",
+        "action": "Update the application to use the latest version of the jsonwebtoken package."
+      }
+    },
+    {
+      "bom-ref": "vuln-39",
+      "id": "GHSA-vcc3-ghjq-m6fr",
+      "rank": 39,
+      "component": {
+        "name": "decode-uri-component",
+        "version": "0.2.2",
+        "purl": "pkg:npm/decode-uri-component@0.2.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "download -> got -> cacheable-request -> normalize-url -> query-string -> decode-uri-component",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "71866f9fcbd66862c62120e6fd0191729223b9893ca2e971fca5a9c95fd3b865",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, but it is an indirect dependency pulled in by another package.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-40",
+      "id": "GHSA-qffp-2rhf-9h96",
+      "rank": 40,
+      "component": {
+        "name": "tar",
+        "version": "6.2.1",
+        "purl": "pkg:npm/tar@6.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "sqlite3 -> tar",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "8d7db423a0efb136060c90685d0db6a8001e87b9cce3deb4e4f53a32587b50b8",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, but it is an indirect dependency through another package (sqlite3).",
+        "explanation": "The application is not directly vulnerable to the tar package's Hardlink Path Traversal vulnerability because it does not import the package directly.",
+        "action": "Review the dependency chain to ensure that the vulnerable tar package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-41",
+      "id": "GHSA-8x88-c5mf-7j5w",
+      "rank": 41,
+      "component": {
+        "name": "tar",
+        "version": "6.2.1",
+        "purl": "pkg:npm/tar@6.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "sqlite3 -> tar",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "fb34bd2400db85ef6c8361dbbbeb4a69e82ab732db0467ae6038e667eadacd16",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency pulled in by another package (sqlite3).",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-42",
+      "id": "GHSA-8qq5-rm4j-mr97",
+      "rank": 42,
+      "component": {
+        "name": "tar",
+        "version": "6.2.1",
+        "purl": "pkg:npm/tar@6.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "sqlite3 -> tar",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "490fcd8e7c165f30fbbe7cae10489498d806bf0a7bf44590e7b626fb09b7c148",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, but it is an indirect dependency through another package (sqlite3).",
+        "explanation": "The application is not directly vulnerable to the tar package's security issue because it does not import the package directly.",
+        "action": "Review the dependency chain to ensure that the tar package is not being used indirectly in a way that could introduce the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-43",
+      "id": "GHSA-c475-qrg2-pj4r",
+      "rank": 43,
+      "component": {
+        "name": "basic-ftp",
+        "version": "5.3.1",
+        "purl": "pkg:npm/basic-ftp@5.3.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "proxy-agent -> pac-proxy-agent -> get-uri -> basic-ftp",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "64c5ce8ac82fdbead6e2051a9f69191d6b519464a9ed187451a6d099144c1c62",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the basic-ftp package directly, but it is pulled in by another package through an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application is not directly affected by the vulnerability in the basic-ftp package because it does not import the package directly. The vulnerability is only present in the package itself, not in any of its dependencies.",
+        "action": "Review the dependency chain to ensure that the application is not indirectly affected by the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-44",
+      "id": "GHSA-gvwx-54wh-qm9j",
+      "rank": 44,
+      "component": {
+        "name": "tar",
+        "version": "6.2.1",
+        "purl": "pkg:npm/tar@6.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "sqlite3 -> tar",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "938b82d4a3f7078df82d8e3820747fd31a945219cd97d936a6227ed7b58065c7",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency pulled in by another package (sqlite3).",
+        "explanation": "The application is not directly affected by the vulnerability because it does not import the vulnerable package. The vulnerability is in a package that is indirectly used by the application, and the application does not use the vulnerable part of the package.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not used indirectly by the application."
+      }
+    },
+    {
+      "bom-ref": "vuln-45",
+      "id": "GHSA-w5hq-g745-h8pq",
+      "rank": 45,
+      "component": {
+        "name": "uuid",
+        "version": "8.3.2",
+        "purl": "pkg:npm/uuid@8.3.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "sequelize -> uuid",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "c9336c12629b2498e4b8383c97a8512b9fa5380c47495de54672681ae912eed0",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the uuid package directly, but it is an indirect dependency through sequelize. The code that uses the uuid package is not present in the application's code.",
+        "explanation": "The application is not directly using the uuid package, so it is not vulnerable to the CVE-2026-41907. However, if the application uses sequelize, which indirectly depends on uuid, it may be vulnerable if the uuid package is updated.",
+        "action": "Review the application's usage of sequelize and ensure that the uuid package is updated to a version that is not vulnerable."
+      }
+    },
+    {
+      "bom-ref": "vuln-46",
+      "id": "GHSA-x3q4-9hxx-gx8m",
+      "rank": 46,
+      "component": {
+        "name": "sanitize-html",
+        "version": "1.4.2",
+        "purl": "pkg:npm/sanitize-html@1.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "sanitize-html",
+        "imported_by_app_code": "yes, in 2 file(s): lib/challengeUtils.ts, lib/insecurity.ts"
+      },
+      "code": "--- lib/challengeUtils.ts\n   ...\n   3: import colors from 'colors/safe'\n   4: import { type Server } from 'socket.io'\n   5: import sanitizeHtml from 'sanitize-html'\n   6: import { AllHtmlEntities as Entities } from 'html-entities'\n   7: \n   8: import { type ChallengeKey, ChallengeModel } from '../models/challenge'\n   ...\n  63:     key: challenge.key,\n  64:     name: challenge.name,\n  65:     challenge: challenge.name + ' (' + entities.decode(sanitizeHtml(challenge.description, { allowedTags: [], allowedAttributes: {} })) + ')',\n  66:     flag,\n  67:     hidden: !config.get('challenges.showSolvedNotifications'),\n  68:     isRestore,\n--- lib/insecurity.ts\n   ...\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n  15: import * as utils from './utils'\n  16: \n   ...\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n  58: export const sanitizeHtml = (html: string) => sanitizeHtmlLib(html)\n  59: export const sanitizeLegacy = (input = '') => input.replace(/<(?:\\w+)\\W+?[\\w]/gi, '')\n  60: export const sanitizeFilename = (filename: string) => sanitizeFilenameLib(filename)\n  61: export const sanitizeSecure = (html: string): string => {\n",
+      "prompt_sha256": "63473e01e4f4ef1ae06f0bca579ebb27eac6d19309d59d2c6d7a258a122373c0",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The vulnerable code in sanitize-html is not present in the application's code.",
+        "explanation": "The application uses sanitize-html, but the vulnerable code is not included in the provided code snippets.",
+        "action": "Review the application's code to ensure it uses the correct version of sanitize-html and verify that the vulnerable code is not present."
+      }
+    },
+    {
+      "bom-ref": "vuln-47",
+      "id": "GHSA-5v7r-6r5c-r473",
+      "rank": 47,
+      "component": {
+        "name": "file-type",
+        "version": "16.5.4",
+        "purl": "pkg:npm/file-type@16.5.4",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "file-type",
+        "imported_by_app_code": "yes, in 1 file(s): routes/profileImageFileUpload.ts"
+      },
+      "code": "--- routes/profileImageFileUpload.ts\n   ...\n   6: import fs from 'node:fs/promises'\n   7: import { type Request, type Response, type NextFunction } from 'express'\n   8: import fileType from 'file-type'\n   9: \n  10: import logger from '../lib/logger'\n  11: import { UserModel } from '../models/user'\n   ...\n  21:       return\n  22:     }\n  23:     const uploadedFileType = await fileType.fromBuffer(buffer)\n  24:     if (uploadedFileType === undefined) {\n  25:       res.status(500)\n  26:       next(new Error('Illegal file type'))\n",
+      "prompt_sha256": "af4a080c406d17be5e535c89ca11d27d18c6a25e3c3f8a6789beb6b59d30b7e8",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package in a direct production dependency, but the code that uses it does not contain the vulnerable part of the package.",
+        "explanation": "If the application is updated to a version of the file-type package that fixes the vulnerability, it can prevent exploitation.",
+        "action": "Update the file-type package to version 21.3.1 or higher."
+      }
+    },
+    {
+      "bom-ref": "vuln-48",
+      "id": "GHSA-f23m-r3pf-42rh",
+      "rank": 48,
+      "component": {
+        "name": "lodash",
+        "version": "2.4.2",
+        "purl": "pkg:npm/lodash@2.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "finale-rest -> lodash",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "4c93f226a726e71afcbfec4fade4f35dc1eae3c084752b8154d3c4260bc910b2",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency. The code that uses the package is not present in the application's code.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the prototype pollution vulnerability.",
+        "action": "Review the dependency chain to ensure the indirect dependency is not being used by another package."
+      }
+    },
+    {
+      "bom-ref": "vuln-49",
+      "id": "GHSA-83g3-92jg-28cx",
+      "rank": 49,
+      "component": {
+        "name": "tar",
+        "version": "6.2.1",
+        "purl": "pkg:npm/tar@6.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "sqlite3 -> tar",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "e8d48dd7587a099f9aa8cf8458989fc541d353501b261c6ff629c63f627b047c",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, but it is an indirect dependency through another package (sqlite3).",
+        "explanation": "The application may be vulnerable to the tar package's security issue, but it is not directly using the package, so it's not affected.",
+        "action": "Review the dependency chain to ensure the tar package is not being used indirectly and consider updating to a fixed version if necessary."
+      }
+    },
+    {
+      "bom-ref": "vuln-50",
+      "id": "GHSA-jxwj-j7wr-gfrw",
+      "rank": 50,
+      "component": {
+        "name": "sanitize-html",
+        "version": "1.4.2",
+        "purl": "pkg:npm/sanitize-html@1.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "sanitize-html",
+        "imported_by_app_code": "yes, in 2 file(s): lib/challengeUtils.ts, lib/insecurity.ts"
+      },
+      "code": "--- lib/challengeUtils.ts\n   ...\n   3: import colors from 'colors/safe'\n   4: import { type Server } from 'socket.io'\n   5: import sanitizeHtml from 'sanitize-html'\n   6: import { AllHtmlEntities as Entities } from 'html-entities'\n   7: \n   8: import { type ChallengeKey, ChallengeModel } from '../models/challenge'\n   ...\n  63:     key: challenge.key,\n  64:     name: challenge.name,\n  65:     challenge: challenge.name + ' (' + entities.decode(sanitizeHtml(challenge.description, { allowedTags: [], allowedAttributes: {} })) + ')',\n  66:     flag,\n  67:     hidden: !config.get('challenges.showSolvedNotifications'),\n  68:     isRestore,\n--- lib/insecurity.ts\n   ...\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n  15: import * as utils from './utils'\n  16: \n   ...\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n  58: export const sanitizeHtml = (html: string) => sanitizeHtmlLib(html)\n  59: export const sanitizeLegacy = (input = '') => input.replace(/<(?:\\w+)\\W+?[\\w]/gi, '')\n  60: export const sanitizeFilename = (filename: string) => sanitizeFilenameLib(filename)\n  61: export const sanitizeSecure = (html: string): string => {\n",
+      "prompt_sha256": "69f8fcf5929df04903ff38135d6dbf289bf53271ba806fc9d17d0bfc0e4a77ad",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package in its production code, but the fixed version exists.",
+        "explanation": "The application's code uses the vulnerable package, but the fixed version is available, which can be updated to patch the vulnerability.",
+        "action": "Update the `sanitize-html` package to version 2.17.6 or higher to fix the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-51",
+      "id": "GHSA-jwp9-9v96-94mx",
+      "rank": 51,
+      "component": {
+        "name": "decompress",
+        "version": "4.2.1",
+        "purl": "pkg:npm/decompress@4.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "download -> decompress",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "f08084f327790225880e2dad8978f80542da27dcc70aa2a6b08f3098f92402ed",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the decompress package directly, and the affected version is not used in the application's code.",
+        "explanation": "The application may be vulnerable to a security issue if it uses a different version of the decompress package, but the current version is not used.",
+        "action": "Check the application's dependencies and update to a fixed version if necessary."
+      }
+    },
+    {
+      "bom-ref": "vuln-52",
+      "id": "GHSA-qhxp-v273-g94h",
+      "rank": 52,
+      "component": {
+        "name": "sanitize-html",
+        "version": "1.4.2",
+        "purl": "pkg:npm/sanitize-html@1.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "sanitize-html",
+        "imported_by_app_code": "yes, in 2 file(s): lib/challengeUtils.ts, lib/insecurity.ts"
+      },
+      "code": "--- lib/challengeUtils.ts\n   ...\n   3: import colors from 'colors/safe'\n   4: import { type Server } from 'socket.io'\n   5: import sanitizeHtml from 'sanitize-html'\n   6: import { AllHtmlEntities as Entities } from 'html-entities'\n   7: \n   8: import { type ChallengeKey, ChallengeModel } from '../models/challenge'\n   ...\n  63:     key: challenge.key,\n  64:     name: challenge.name,\n  65:     challenge: challenge.name + ' (' + entities.decode(sanitizeHtml(challenge.description, { allowedTags: [], allowedAttributes: {} })) + ')',\n  66:     flag,\n  67:     hidden: !config.get('challenges.showSolvedNotifications'),\n  68:     isRestore,\n--- lib/insecurity.ts\n   ...\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n  15: import * as utils from './utils'\n  16: \n   ...\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n  58: export const sanitizeHtml = (html: string) => sanitizeHtmlLib(html)\n  59: export const sanitizeLegacy = (input = '') => input.replace(/<(?:\\w+)\\W+?[\\w]/gi, '')\n  60: export const sanitizeFilename = (filename: string) => sanitizeFilenameLib(filename)\n  61: export const sanitizeSecure = (html: string): string => {\n",
+      "prompt_sha256": "69b30d226a6c08d0a09005117851628db68b9fc8ddb84407369c74e975e33870",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "update",
+        "detail": "The application uses the vulnerable package in its production code, but the fixed version exists.",
+        "explanation": "The application's code uses the vulnerable package, but upgrading to the fixed version can patch the issue.",
+        "action": "Update the package to version 2.0.0-beta or higher to fix the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-53",
+      "id": "GHSA-9ppj-qmqm-q256",
+      "rank": 53,
+      "component": {
+        "name": "tar",
+        "version": "6.2.1",
+        "purl": "pkg:npm/tar@6.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "sqlite3 -> tar",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "667af51c408cd871425e8eb842eff586a00d26464d9a67c179e1934c0cdd845b",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, but it is an indirect dependency through another package (sqlite3).",
+        "explanation": "The application is not directly using the tar package, so it is not vulnerable to the symlink path traversal issue.",
+        "action": "Review the dependency chain to ensure that the tar package is not being used indirectly in a way that could introduce the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-54",
+      "id": "GHSA-r6q2-hw4h-h46w",
+      "rank": 54,
+      "component": {
+        "name": "tar",
+        "version": "6.2.1",
+        "purl": "pkg:npm/tar@6.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "sqlite3 -> tar",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "6cf2c570ed359527e06212cc4c9f77faac3d1b87f374ab0c2c91b7cae8e36d7a",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, but it is an indirect dependency through another package (sqlite3).",
+        "explanation": "The application is not directly using the tar package, so it is not vulnerable to the race condition described in the enriched finding.",
+        "action": "Review the dependency chain to ensure that the tar package is not being used indirectly in a way that could introduce the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-55",
+      "id": "GHSA-cv27-6wvh-8x7j",
+      "rank": 55,
+      "component": {
+        "name": "sanitize-html",
+        "version": "1.4.2",
+        "purl": "pkg:npm/sanitize-html@1.4.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "sanitize-html",
+        "imported_by_app_code": "yes, in 2 file(s): lib/challengeUtils.ts, lib/insecurity.ts"
+      },
+      "code": "--- lib/challengeUtils.ts\n   ...\n   3: import colors from 'colors/safe'\n   4: import { type Server } from 'socket.io'\n   5: import sanitizeHtml from 'sanitize-html'\n   6: import { AllHtmlEntities as Entities } from 'html-entities'\n   7: \n   8: import { type ChallengeKey, ChallengeModel } from '../models/challenge'\n   ...\n  63:     key: challenge.key,\n  64:     name: challenge.name,\n  65:     challenge: challenge.name + ' (' + entities.decode(sanitizeHtml(challenge.description, { allowedTags: [], allowedAttributes: {} })) + ')',\n  66:     flag,\n  67:     hidden: !config.get('challenges.showSolvedNotifications'),\n  68:     isRestore,\n--- lib/insecurity.ts\n   ...\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n  15: import * as utils from './utils'\n  16: \n   ...\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n  58: export const sanitizeHtml = (html: string) => sanitizeHtmlLib(html)\n  59: export const sanitizeLegacy = (input = '') => input.replace(/<(?:\\w+)\\W+?[\\w]/gi, '')\n  60: export const sanitizeFilename = (filename: string) => sanitizeFilenameLib(filename)\n  61: export const sanitizeSecure = (html: string): string => {\n",
+      "prompt_sha256": "2941640f2964aca8e9a1f8258e0b35656c3e6e287526dd6ceb6ba51b134a0f20",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The vulnerable code is not present in the shipped code of the application.",
+        "explanation": "The application uses the sanitize-html package, but the vulnerable code is not included in the shipped code.",
+        "action": "Review the shipped code to ensure it does not include the vulnerable code."
+      }
+    },
+    {
+      "bom-ref": "vuln-56",
+      "id": "GHSA-869p-cjfg-cm3x",
+      "rank": 56,
+      "component": {
+        "name": "jws",
+        "version": "0.2.6",
+        "purl": "pkg:npm/jws@0.2.6",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "jsonwebtoken -> jws",
+        "imported_by_app_code": "yes, in 2 file(s): lib/insecurity.ts, routes/verify.ts"
+      },
+      "code": "--- lib/insecurity.ts\n   ...\n  10: import expressJwt from 'express-jwt'\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n  15: import * as utils from './utils'\n   ...\n  53: export const denyAll = () => expressJwt({ secret: '' + Math.random() } as any)\n  54: export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h', algorithm: 'RS256' })\n  55: export const verify = (token: string) => token ? (jws.verify as ((token: string, secret: string) => boolean))(token, publicKey) : false\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n  58: export const sanitizeHtml = (html: string) => sanitizeHtmlLib(html)\n  59: export const sanitizeLegacy = (input = '') => input.replace(/<(?:\\w+)\\W+?[\\w]/gi, '')\n--- routes/verify.ts\n   ...\n   8: import jwt from 'jsonwebtoken'\n   9: import config from 'config'\n  10: import jws from 'jws'\n  11: \n  12: import { challenges, products, retrieveBlueprintChallengeFile } from '../data/datacache'\n  13: import type { Product as ProductConfig } from '../lib/config.schema'\n   ...\n 117:   const token = utils.jwtFrom(req)\n 118:   if (token) {\n 119:     const decoded = jws.decode(token) ? jwt.decode(token) : null\n 120: \n 121:     if (decoded === null || typeof decoded === 'string') {\n 122:       return\n",
+      "prompt_sha256": "d238952533d5ba069bfe2c888447fd509b18b975ecd2c329a60946f55764e120",
+      "answer": {
+        "state": "in_triage",
+        "justification": "none",
+        "response": "can_not_fix",
+        "detail": "The application uses the jws package, but the vulnerable version is not present in the dependency chain. The EPSS score is low, indicating that the vulnerability is not widely exploited.",
+        "explanation": "The application uses the jws package, but the vulnerable version is not present in the dependency chain. This means that the application does not use the vulnerable part of the package, and therefore is not affected by the vulnerability.",
+        "action": "Verify the application's dependency chain to ensure that the vulnerable version of the jws package is not used."
+      }
+    },
+    {
+      "bom-ref": "vuln-57",
+      "id": "GHSA-vmf3-w455-68vh",
+      "rank": 57,
+      "component": {
+        "name": "tar",
+        "version": "6.2.1",
+        "purl": "pkg:npm/tar@6.2.1",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "sqlite3 -> tar",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "4e2ad0d88a10665aa6b1a3855d4dd2c9f3b11a312e248cc0c43b0bdc29c8102b",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the tar package directly, but it is an indirect dependency through another package (sqlite3).",
+        "explanation": "The application is not directly vulnerable to the tar package's file smuggling issue, as it does not import the package directly.",
+        "action": "Review the dependency chain to ensure that the tar package is not being used indirectly in a way that could introduce the vulnerability."
+      }
+    },
+    {
+      "bom-ref": "vuln-58",
+      "id": "GHSA-vpq2-c234-7xj6",
+      "rank": 58,
+      "component": {
+        "name": "@tootallnate/once",
+        "version": "1.1.2",
+        "purl": "pkg:npm/%40tootallnate/once@1.1.2",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "proxy-agent -> http-proxy-agent -> @tootallnate/once",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "5ec74f2a176c1dff71a1bf298a9004a79a82ee156dd393e1a945b0d5b94db440",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the indirect dependency is not used in the production scope.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure that the indirect dependency is not used in the production scope."
+      }
+    },
+    {
+      "bom-ref": "vuln-59",
+      "id": "GHSA-5mrr-rgp6-x4gr",
+      "rank": 59,
+      "component": {
+        "name": "marsdb",
+        "version": "0.6.11",
+        "purl": "pkg:npm/marsdb@0.6.11",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "direct production dependency",
+        "lock_file_scope": "production",
+        "dependency_chain": "marsdb",
+        "imported_by_app_code": "yes, in 1 file(s): data/mongodb.ts"
+      },
+      "code": "--- data/mongodb.ts\n   ...\n   5: \n   6: // @ts-expect-error FIXME due to non-existing type definitions for MarsDB\n   7: import * as MarsDB from 'marsdb'\n   8: \n   9: export const reviewsCollection = new MarsDB.Collection('posts')\n  10: export const ordersCollection = new MarsDB.Collection('orders')\n  11: \n",
+      "prompt_sha256": "8f592afa186ea9879ba725638140e380649426ca072d9b6faeb43d7d1ea3e885",
+      "answer": {
+        "state": "exploitable",
+        "justification": "none",
+        "response": "can_not_fix",
+        "detail": "The application uses the marsdb package directly in its production code, but the vulnerable code is not present in the shipped code.",
+        "explanation": "The application's code uses the marsdb package, but the vulnerable code is not present in the shipped code, making it not affected.",
+        "action": "Review the application's code to ensure the vulnerable code is not present or is fixed."
+      }
+    },
+    {
+      "bom-ref": "vuln-60",
+      "id": "GHSA-gjcw-v447-2w7q",
+      "rank": 60,
+      "component": {
+        "name": "jws",
+        "version": "0.2.6",
+        "purl": "pkg:npm/jws@0.2.6",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "jsonwebtoken -> jws",
+        "imported_by_app_code": "yes, in 2 file(s): lib/insecurity.ts, routes/verify.ts"
+      },
+      "code": "--- lib/insecurity.ts\n   ...\n  10: import expressJwt from 'express-jwt'\n  11: import jwt from 'jsonwebtoken'\n  12: import jws from 'jws'\n  13: import sanitizeHtmlLib from 'sanitize-html'\n  14: import sanitizeFilenameLib from 'sanitize-filename'\n  15: import * as utils from './utils'\n   ...\n  53: export const denyAll = () => expressJwt({ secret: '' + Math.random() } as any)\n  54: export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h', algorithm: 'RS256' })\n  55: export const verify = (token: string) => token ? (jws.verify as ((token: string, secret: string) => boolean))(token, publicKey) : false\n  56: export const decode = (token: string) => { return jws.decode(token)?.payload }\n  57: \n  58: export const sanitizeHtml = (html: string) => sanitizeHtmlLib(html)\n  59: export const sanitizeLegacy = (input = '') => input.replace(/<(?:\\w+)\\W+?[\\w]/gi, '')\n--- routes/verify.ts\n   ...\n   8: import jwt from 'jsonwebtoken'\n   9: import config from 'config'\n  10: import jws from 'jws'\n  11: \n  12: import { challenges, products, retrieveBlueprintChallengeFile } from '../data/datacache'\n  13: import type { Product as ProductConfig } from '../lib/config.schema'\n   ...\n 117:   const token = utils.jwtFrom(req)\n 118:   if (token) {\n 119:     const decoded = jws.decode(token) ? jwt.decode(token) : null\n 120: \n 121:     if (decoded === null || typeof decoded === 'string') {\n 122:       return\n",
+      "prompt_sha256": "e3346e232c14efbdf47623f852db70e0eee8c2819110495d6360611a6335f60e",
+      "answer": {
+        "state": "in_triage",
+        "justification": "none",
+        "response": "can_not_fix",
+        "detail": "The application uses the jws package, but the vulnerable version (0.2.6) is not the same as the recommended version (3.0.0). The EPSS score is not provided, and the CISA KEV status is not listed, which makes it unclear if the bug is exploited in real attacks.",
+        "explanation": "The application may be vulnerable to a forgeable public/private token attack, but the evidence is not enough to confirm if the bug is exploited in this specific application.",
+        "action": "Check the application's dependencies and upgrade to the recommended version of the jws package."
+      }
+    },
+    {
+      "bom-ref": "vuln-61",
+      "id": "GHSA-rvg8-pwq2-xj7q",
+      "rank": 61,
+      "component": {
+        "name": "base64url",
+        "version": "0.0.6",
+        "purl": "pkg:npm/base64url@0.0.6",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "jsonwebtoken -> jws -> base64url",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "011668582706e9fe2d6a5f00961d8e66a348a2ba7f10a77e2ab2fdd0bbfce6d8",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency pulled in by another package.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the out-of-bounds read vulnerability in the base64url package.",
+        "action": "Review the dependency chain to ensure that the vulnerable package is not being used indirectly."
+      }
+    },
+    {
+      "bom-ref": "vuln-62",
+      "id": "GHSA-hp3w-g68c-fv3c",
+      "rank": 62,
+      "component": {
+        "name": "sprintf-js",
+        "version": "1.0.3",
+        "purl": "pkg:npm/sprintf-js@1.0.3",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "i18n -> sprintf-js",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "9c661cdca6d8f367e99b5d060e559a4a16a933a114935aa15fb52d8d92ff2815",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the indirect dependency is not used in the production code.",
+        "explanation": "The application is not directly affected by the vulnerability in the sprintf-js package, as it does not import the package directly and the indirect dependency is not used in the production code.",
+        "action": "Review the dependency chain to ensure that the indirect dependency is not used in the production code."
+      }
+    },
+    {
+      "bom-ref": "vuln-63",
+      "id": "GHSA-hp3w-g68c-fv3c",
+      "rank": 63,
+      "component": {
+        "name": "sprintf-js",
+        "version": "1.1.3",
+        "purl": "pkg:npm/sprintf-js@1.1.3",
+        "location": "/package-lock.json"
+      },
+      "facts": {
+        "declared_in": "/package-lock.json",
+        "dependency_type": "indirect dependency (pulled in by another package)",
+        "lock_file_scope": "production",
+        "dependency_chain": "i18n -> sprintf-js",
+        "imported_by_app_code": "no (not imported directly by the app's own code)"
+      },
+      "code": "(no code in the app imports this package directly)",
+      "prompt_sha256": "d3226bbfaf0acec71562ed0c061d6d384f321fc8b5549e85dbdc67e881a033a7",
+      "answer": {
+        "state": "not_affected",
+        "justification": "code_not_present",
+        "response": "can_not_fix",
+        "detail": "The application does not import the vulnerable package directly, and the affected package is an indirect dependency pulled in by another package.",
+        "explanation": "The application is not directly using the vulnerable package, so it is not affected by the vulnerability.",
+        "action": "Review the dependency chain to ensure the indirect dependency is not being used in a way that could exploit the vulnerability."
+      }
+    }
+  ]
+}
