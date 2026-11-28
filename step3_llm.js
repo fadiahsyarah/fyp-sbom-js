@@ -1,5 +1,5 @@
 // STEP 3 (part 2) - the local LLM decides, for every vulnerability, whether it can really be exploited in the app,
-// and writes the VEX analysis. Team method (Khine's prompt and evidence):
+// and writes the VEX analysis. Team method (team prompt and evidence):
 //   1. read the official ADVISORY for the bug (advisories/snapshot, from step3_advisories.js)
 //      -> which function of the library is dangerous
 //   2. find every place the app's own code calls that library (file + line + the call),
@@ -20,12 +20,12 @@ const REPOS = path.join(ROOT, "repos");
 const OLLAMA = process.env.OLLAMA_URL || "http://localhost:11434";
 const MODEL = "llama3.2:3b";
 const OPTIONS = { temperature: 0, seed: 42, top_k: 1, num_ctx: 4096 };   // same question -> same answer
-const PROMPT_VERSION = 4;   // v1 facts only; v2 my files + code; v3 + strict rules; v4 team method: advisory + dangerous calls (Khine)
+const PROMPT_VERSION = 4;   // v1 facts only; v2 my files + code; v3 + strict rules; v4 team method: advisory + dangerous calls
 const read = f => JSON.parse(fs.readFileSync(f, "utf8"));
 const sha256 = s => crypto.createHash("sha256").update(s).digest("hex");
 const prop = (props, name) => ((props || []).find(p => p.name === name) || {}).value;
 
-// ---------- Khine's prompt (team version), with "the framework" written for Node.js / Express ----------
+// ---------- the team prompt, with "the framework" written for Node.js / Express ----------
 const SYSTEM = `You are a software security analyst helping check whether ONE known vulnerability
 can actually be exploited in ONE repo.
 

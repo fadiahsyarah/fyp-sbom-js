@@ -1,4 +1,4 @@
-// STEP 3 sign-off - check EVERY finding in the app's code, one library at a time (same idea as Khine's 17 code checks).
+// STEP 3 sign-off - check EVERY finding in the app's code, one library at a time.
 // Same library in the same repo = same code, so one check covers all its findings (74 checks for the 234 findings).
 // For each check it shows:
 //   - the 4 questions (the same 4 checks as the LLM prompt) with the answer found in the code
@@ -7,7 +7,7 @@
 // I press  a = agree (the code check's states are used)   c = change one finding (I pick the state and write why)
 //          s = skip for now   q = save and quit
 // The checks (questions, commands, answers) are in code_checks.js. My decisions go into output/<repo>/review.csv
-// (saved after every check) and output/code_review.csv (all findings, LLM vs my code review, like Khine's llm_code_review.csv).
+// (saved after every check) and output/code_review.csv (all findings, LLM vs my code review).
 // Run:   node review_by_library.js            (only checks not done yet)
 //        node review_by_library.js --again    (go through every check again)
 //        node review_by_library.js --fresh    (start the sign-off again: clears all my decisions, keeps a backup)

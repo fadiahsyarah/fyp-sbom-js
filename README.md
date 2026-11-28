@@ -55,7 +55,7 @@ In `vulnerabilities-step2.vex.cdx.json` each vulnerability carries these as prop
 `fyp:kev:due_date`, `fyp:kev:ransomware_use`, `fyp:fix_state`.
 
 ## Step 3 - the LLM decides each VEX state, I sign it off
-Team method (Khine's prompt and evidence), for every vulnerability:
+Team method (team prompt and evidence), for every vulnerability:
 1. `step3_advisories.js` downloads the **official advisory** of each bug from the GitHub Advisory Database and freezes it in
    `advisories/snapshot/` (database commit + SHA-256 in `manifest.json`). The advisory names the **dangerous function**
    (for example `unserialize()` in node-serialize, `template` in lodash).
@@ -69,7 +69,7 @@ Team method (Khine's prompt and evidence), for every vulnerability:
    Every prompt and answer is saved in `llm.json`; older prompt versions in `llm-v1.json`, `llm-v2.json`...
 4. `output/step3_all_findings.csv` lists all findings with their evidence, to check the LLM against a reference.
 
-**Code review + sign-off of EVERY finding** (required by the brief, same idea as Khine's code checks):
+**Code review + sign-off of EVERY finding** (required by the brief):
 `code_checks.js` holds 74 code checks, one per library per repo (same library in the same repo = same code, so one check
 covers all its findings). Each check answers the same 4 questions as the LLM prompt and lists the commands that prove it:
 `grep -rn` on the app's code (file:line, red = match) and `node whoneeds.js <repo> <library>` (reads package-lock.json and
